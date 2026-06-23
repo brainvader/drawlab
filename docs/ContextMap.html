@@ -22,7 +22,19 @@
         <script id="global-store" type="application/json">
       {
         "currentRoute": "parts-zukan",
-        "dbReady": false
+        "dbReady": false,
+        "faceGrid": {
+          "canvasWidth": 320,
+          "canvasHeight": 380,
+          "anchors": {
+            "eye":     { "x": 160, "y": 148 },
+            "eyebrow": { "x": 160, "y": 118 },
+            "nose":    { "x": 160, "y": 196 },
+            "mouth":   { "x": 160, "y": 252 },
+            "outline": { "x": 160, "y": 190 },
+            "hair":    { "x": 160, "y":  60 }
+          }
+        }
       }
     </script>
 
@@ -64,9 +76,59 @@
     </script>
 
         <!-- chara-creator のローカル状態 -->
+        <!--
+          layers: パーツをSVGレイヤーとして重ねる順序付きリスト。
+          描画順は配列インデックス昇順（0番が最背面）。
+          transform はキャンバス座標系における平行移動・スケール・回転。
+          color は currentColor で null のとき元のSVG色をそのまま使う。
+        -->
         <script data-context="chara-creator" class="local-state" type="application/json">
       {
-        "selections": [],
+        "layers": [
+          {
+            "category": "outline",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "skin": null, "line": null }
+          },
+          {
+            "category": "hair_back",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          },
+          {
+            "category": "eye",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "iris": null, "line": null }
+          },
+          {
+            "category": "eyebrow",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          },
+          {
+            "category": "nose",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "line": null }
+          },
+          {
+            "category": "mouth",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "line": null, "fill": null }
+          },
+          {
+            "category": "hair_front",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          }
+        ],
+        "activeCategory": "eye",
         "activeView": "front",
         "savedCharaId": null
       }
@@ -85,6 +147,12 @@
           "tags": []
         },
         "imagePath": null,
+        "normalizedViewBox": "0 0 100 100",
+        "anchorPoints": {
+          "comment": "パーツ固有の接続点。顔グリッドの anchor にスナップするために使う。",
+          "primary": null,
+          "secondary": null
+        },
         "errors": {}
       }
     </script>
@@ -342,12 +410,13 @@
                 border-radius: 16px;
             }
 
-            #chara-info {
-                width: 180px;
+            #chara-layers-panel {
+                width: 200px;
                 background: rgba(255, 255, 255, 0.02);
                 border-left: 1px solid rgba(255, 255, 255, 0.06);
                 padding: 16px;
                 flex-shrink: 0;
+                overflow-y: auto;
             }
 
             /* ── Common ── */
@@ -462,6 +531,7 @@
                [ ] 「練習する」ボタンでガイド線トレース練習モードに入る
                [ ] 「シェイプエディターで編集」ボタンで shape-editor に遷移する
                [ ] 「削除」ボタンでパーツを削除する（確認ダイアログあり）
+               [ ] 「キャラクリエイターで使う」ボタンで chara-creator の該当カテゴリレイヤーに partId をセットする
                [ ] パーツ未選択時はプレースホルダーが表示される
         ============================================================ -->
                 <div id="parts-detail">
@@ -608,9 +678,13 @@
                 <!-- ============================================================
              src/components/CharaPreview.tsx
              describe: キャラクターのプレビューを確認する
-               [ ] 選択済みパーツがSVGレイヤーで重なって表示される
+               [ ] faceGrid の anchors を基準座標として各レイヤーを配置する
+               [ ] layers 配列の順番で SVG <g> を積み重ねて描画する
+               [ ] 各レイヤーの transform（x/y/scale/rotation）を <g transform="..."> に反映する
+               [ ] partId が null のレイヤーはスキップして描画しない
                [ ] 正面・横・後ろの三面図を切り替えられる
                [ ] パーツを変更するとリアルタイムでプレビューが更新される
+               [ ] activeCategory のレイヤーにはガイドラインのオーバーレイを表示する
         ============================================================ -->
                 <div id="chara-preview-area">
                     <div style="display:flex;gap:8px">
@@ -626,26 +700,59 @@
                 </div>
 
                 <!-- ============================================================
-             src/components/CharaInfo.tsx
-             describe: キャラクターの選択状態を確認する
-               [ ] 各カテゴリの選択中パーツ名が一覧表示される
-               [ ] 未選択のカテゴリは「未設定」と表示される
+             src/components/CharaLayersPanel.tsx
+             describe: アクティブレイヤーのパーツと配置を調整する
+               [ ] layers 配列をカテゴリ名のリストとして表示する
+               [ ] アクティブカテゴリの行がハイライトされる
+               [ ] 行をクリックすると activeCategory が切り替わり parts-panel のリストが連動する
+               [ ] アクティブレイヤーのスライダーで X・Y オフセットを ±40px 範囲で調整できる
+               [ ] アクティブレイヤーのスライダーでスケールを 0.7〜1.3 の範囲で調整できる
+               [ ] 未選択レイヤーは「未設定」と表示される
+               [ ] 「リセット」ボタンでアクティブレイヤーの transform を初期値に戻す
         ============================================================ -->
-                <div id="chara-info">
-                    <div class="section-label">選択中</div>
-                    <div style="font-size:11px;display:flex;flex-direction:column;gap:6px">
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">輪郭</span><span>丸顔</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">目</span><span>たれ目</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">眉</span><span>アーチ眉</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">鼻</span><span>シンプル</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">口</span><span>スマイル</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">髪</span><span>ショート</span></div>
+                <div id="chara-layers-panel"
+                    style="width:200px;background:rgba(255,255,255,0.02);border-left:1px solid rgba(255,255,255,0.06);padding:16px;flex-shrink:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto">
+                    <div class="section-label">レイヤー</div>
+                    <div style="font-size:11px;display:flex;flex-direction:column;gap:4px">
+                        <div
+                            style="display:flex;justify-content:space-between;padding:5px 6px;border-radius:6px;background:rgba(201,169,110,0.1)">
+                            <span style="color:#C9A96E">目</span><span>たれ目</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">眉</span><span>アーチ眉</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">鼻</span><span>シンプル</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">口</span><span>スマイル</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">輪郭</span><span>丸顔</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">髪（前）</span><span>ショート</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:5px 6px">
+                            <span style="color:rgba(255,255,255,0.4)">髪（後）</span><span
+                                style="color:rgba(255,255,255,0.25)">未設定</span>
+                        </div>
+                    </div>
+                    <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:12px">
+                        <div class="section-label">配置調整（目）</div>
+                        <div class="slider-row">
+                            <div class="slider-label"><span>X オフセット</span><span>0</span></div>
+                            <input type="range" min="-40" max="40" value="0" style="width:100%" />
+                        </div>
+                        <div class="slider-row">
+                            <div class="slider-label"><span>Y オフセット</span><span>0</span></div>
+                            <input type="range" min="-40" max="40" value="0" style="width:100%" />
+                        </div>
+                        <div class="slider-row">
+                            <div class="slider-label"><span>スケール</span><span>1.00</span></div>
+                            <input type="range" min="70" max="130" value="100" style="width:100%" />
+                        </div>
+                        <button class="btn" style="width:100%;margin-top:4px;font-size:10px">リセット</button>
                     </div>
                 </div>
             </div>
@@ -658,6 +765,8 @@
            [ ] open=true のとき登録フォームが表示される
            [ ] 画像ファイルを選択するとサムネイルプレビューが表示される
            [ ] ラベル・カテゴリ・難易度・説明・印象・タグを入力できる
+           [ ] SVGをインポートしたとき viewBox を 0 0 100 100 に正規化して保存する
+           [ ] インポート後にアンカーポイント（primary/secondary）をキャンバス上でクリック指定できる
            [ ] 必須項目が未入力のとき送信ボタンが無効化される
            [ ] 送信するとDBにパーツが登録され図鑑に反映される
            [ ] キャンセルまたはESCキーでダイアログが閉じる
