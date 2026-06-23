@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>ContextMap: DrawLab — Editor Screen</title>
+
+        <!-- ============================================================
+        このファイルについて
+        DrawLab の「キャラクター編集画面」単体の ContextMap。
+        VRoid Studio 2.1.2 の編集 UI を参考に、DrawLab のドメインに
+        翻訳したレイアウト・状態・コンポーネント仕様を記述する。
+
+        対応ルート: /chara-creator/:charaId
+        親: ContextMap.html（プロジェクト一覧・パーツ図鑑・シェイプエディター）
+    ============================================================ -->
+
+        <!-- ============================================================
+     LOCAL STATE
+     このビューが持つ状態。グローバルストアには載せない。
+    ============================================================ -->
+
+        <!-- editor のローカル状態 -->
+        <!--
+      activeTab:      上部タブ（顔 / 目 / 眉 / 鼻 / 口 / 輪郭 / 髪）
+      activeCatIcon:  左カテゴリレールでハイライトされているアイコンのキー
+      selectedItemId: 左パネルで選択中のパーツ/セットのID（null = 未選択）
+      params:         右パラメータパネルの現在値（activeTab に応じて切り替わる）
+      previewZoom:    中央プレビューのズーム倍率
+      charaId:        編集中キャラクターのID（プロジェクト一覧から引き継ぐ）
+    -->
+        <script data-context="editor" class="local-state" type="application/json">
+  {
+    "charaId": "sachi",
+    "activeTab": "顔",
+    "activeCatIcon": "face-set",
+    "selectedItemId": "face-set-01-L",
+    "previewZoom": 1.0,
+    "params": {
+      "顔": {
+        "目の横幅":           0.300,
+        "目の縦幅":           0.200,
+        "目の高さ":          -0.100,
+        "目の距離":          -0.300,
+        "目全体を回転":      -0.350,
+        "目頭の高さ":        -0.200,
+        "目頭の湾曲を抑える": 0.000,
+        "目尻の高さ":         0.000,
+        "上まぶたをまっすぐに": 0.350,
+        "下まぶたをまっすぐに": 0.000,
+        "上まぶたを下げる":   0.450,
+        "下まぶたを上げる":   0.000,
+        "ジト目":             0.000
+      },
+      "目": {
+        "虹彩サイズ":   0.500,
+        "瞳孔サイズ":   0.500,
+        "ハイライト":   1.000
+      },
+      "眉": {
+        "眉の高さ":     0.000,
+        "眉の角度":     0.000,
+        "眉の太さ":     0.500
+      },
+      "鼻": {
+        "鼻の高さ":     0.000,
+        "鼻の幅":       0.000
+      },
+      "口": {
+        "口の幅":       0.000,
+        "口の高さ":     0.000,
+        "口角の角度":   0.000
+      },
+      "輪郭": {
+        "顔の幅":       0.000,
+        "頬の幅":       0.000,
+        "あごの長さ":   0.000
+      },
+      "髪": {
+        "前髪の長さ":   0.500,
+        "横髪の広がり": 0.000
+      }
+    }
+  }
+</script>
+
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+                font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+                background: #2D2D2D;
+                color: #E8DCC8;
+                overflow: hidden;
+                font-size: 12px;
+            }
+
+            /* ══════════════════════════════════════════
+           TOP BAR
+           VRoid の「顔 / 髪型 / 体型 / 衣装 / アクセサリー / ルック」に対応。
+           DrawLab では編集対象カテゴリのタブとして使う。
+        ══════════════════════════════════════════ */
+            #top-bar {
+                height: 44px;
+                background: #1E1E1E;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                display: flex;
+                align-items: stretch;
+                flex-shrink: 0;
+                position: relative;
+            }
+
+            #top-bar-left {
+                width: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border-right: 1px solid rgba(255, 255, 255, 0.08);
+                flex-shrink: 0;
+            }
+
+            #top-tabs {
+                display: flex;
+                align-items: stretch;
+                flex: 1;
+            }
+
+            .top-tab {
+                padding: 0 20px;
+                display: flex;
+                align-items: center;
+                font-size: 13px;
+                font-weight: 300;
+                color: rgba(255, 255, 255, 0.45);
+                cursor: pointer;
+                border-bottom: 2px solid transparent;
+                letter-spacing: 0.04em;
+            }
+
+            .top-tab.active {
+                color: #4FC3F7;
+                border-bottom-color: #4FC3F7;
+            }
+
+            #top-bar-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 12px;
+                border-left: 1px solid rgba(255, 255, 255, 0.08);
+            }
+
+            .icon-btn {
+                width: 28px;
+                height: 28px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                border-radius: 6px;
+                cursor: pointer;
+                color: rgba(255, 255, 255, 0.5);
+                font-size: 14px;
+                background: transparent;
+                border: none;
+            }
+
+            .icon-btn:hover {
+                background: rgba(255, 255, 255, 0.06);
+            }
+
+            /* ══════════════════════════════════════════
+           BODY LAYOUT: cat-rail | parts-panel | preview | params-panel
+        ══════════════════════════════════════════ */
+            #editor-body {
+                display: flex;
+                flex: 1;
+                overflow: hidden;
+            }
+
+            /* ── カテゴリアイコンレール（最左、VRoidの左端アイコン列） ── */
+
+            /* ============================================================
+         src/components/editor/CategoryRail.tsx
+         describe: 編集対象カテゴリをアイコンで切り替える縦レール
+           [ ] アイコンをクリックすると activeCatIcon が切り替わる
+           [ ] activeCatIcon のアイコンが青くハイライトされる
+           [ ] activeTab との連動: タブが切り替わるとレールも追従する
+           [ ] 「顔セット」「目」「眉」「鼻」「口」「輪郭」「髪」の順で並ぶ
+        ============================================================ */
+            #cat-rail {
+                width: 44px;
+                background: #1E1E1E;
+                border-right: 1px solid rgba(255, 255, 255, 0.08);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 8px 0;
+                gap: 2px;
+                flex-shrink: 0;
+                overflow-y: auto;
+            }
+
+            .cat-icon {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                color: rgba(255, 255, 255, 0.4);
+                font-size: 15px;
+                background: transparent;
+                position: relative;
+            }
+
+            .cat-icon.active {
+                background: #1565C0;
+                color: #fff;
+            }
+
+            .cat-icon-label {
+                position: absolute;
+                left: 44px;
+                background: #333;
+                color: #fff;
+                padding: 2px 6px;
+                border-radius: 4px;
+                font-size: 10px;
+                white-space: nowrap;
+                pointer-events: none;
+                display: none;
+            }
+
+            /* ── 左パーツパネル（VRoidの顔セットサムネイル縦スクロール） ── */
+
+            /* ============================================================
+         src/components/editor/PartsPanel.tsx
+         describe: アクティブカテゴリのパーツ・セットを縦スクロールで選択する
+           [ ] activeTab に対応するパーツ/セット一覧を表示する
+           [ ] パネル上部にカテゴリ名「顔セット」などを表示する
+           [ ] カードは 2列グリッド（各カードに左右バリアントを並べる）
+           [ ] 選択中のカード下部に青いチェックマークが表示される
+           [ ] カードをクリックすると selectedItemId が更新されプレビューに反映される
+           [ ] パネル下部に「さらにアイテムを探す」リンクを表示する
+           [ ] 「さらにアイテムを探す」クリックでパーツ図鑑に遷移する
+        ============================================================ */
+            #parts-panel {
+                width: 220px;
+                background: #252525;
+                border-right: 1px solid rgba(255, 255, 255, 0.08);
+                display: flex;
+                flex-direction: column;
+                flex-shrink: 0;
+                overflow: hidden;
+            }
+
+            #parts-panel-header {
+                padding: 10px 12px 6px;
+                font-size: 12px;
+                font-weight: 400;
+                color: rgba(255, 255, 255, 0.8);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                flex-shrink: 0;
+            }
+
+            #parts-grid {
+                flex: 1;
+                overflow-y: auto;
+                padding: 8px;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 4px;
+                align-content: start;
+            }
+
+            /* VRoid: 各行に左右ペアのカード2枚が並ぶ */
+            .parts-card {
+                background: #1A1A1A;
+                border-radius: 6px;
+                overflow: hidden;
+                cursor: pointer;
+                border: 1.5px solid transparent;
+                position: relative;
+            }
+
+            .parts-card:hover {
+                border-color: rgba(255, 255, 255, 0.2);
+            }
+
+            .parts-card.selected {
+                border-color: #4FC3F7;
+            }
+
+            .parts-card-thumb {
+                background: #F5F0EA;
+                height: 90px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 22px;
+                color: #ccc;
+            }
+
+            /* 選択済みチェックマーク */
+            .parts-check {
+                position: absolute;
+                bottom: 22px;
+                left: 50%;
+                transform: translateX(-50%);
+                color: #4FC3F7;
+                font-size: 13px;
+                display: none;
+            }
+
+            .parts-card.selected .parts-check {
+                display: block;
+            }
+
+            .parts-card-label {
+                padding: 3px 6px 4px;
+                font-size: 10px;
+                color: rgba(255, 255, 255, 0.45);
+                text-align: center;
+            }
+
+            #parts-panel-footer {
+                flex-shrink: 0;
+                border-top: 1px solid rgba(255, 255, 255, 0.06);
+                padding: 8px 12px;
+                font-size: 11px;
+                color: rgba(255, 255, 255, 0.35);
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            #parts-panel-footer:hover {
+                color: #4FC3F7;
+            }
+
+            /* ── 中央プレビュー（VRoidの3Dビューポートに対応） ── */
+
+            /* ============================================================
+         src/components/editor/CharaPreview.tsx
+         describe: 編集中キャラクターの SVG プレビューを表示する
+           [ ] faceGrid の anchors を基準にレイヤーを合成して描画する
+           [ ] layers の描画順（配列インデックス昇順）に SVG <g> を積み重ねる
+           [ ] パーツ選択・パラメータ変更のたびにリアルタイムで再描画する
+           [ ] activeTab に対応するレイヤーにガイドオーバーレイを表示する
+           [ ] マウスホイールでズームできる（previewZoom を更新）
+           [ ] プレビュー右下にズームリセットボタンを表示する
+        ============================================================ */
+            #preview-area {
+                flex: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: #2D2D2D;
+                position: relative;
+                overflow: hidden;
+            }
+
+            #preview-canvas {
+                width: 280px;
+                height: 340px;
+                background: #F5F0EA;
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: rgba(0, 0, 0, 0.15);
+                font-size: 11px;
+            }
+
+            #preview-zoom-reset {
+                position: absolute;
+                bottom: 12px;
+                right: 12px;
+                background: rgba(0, 0, 0, 0.4);
+                border: none;
+                color: rgba(255, 255, 255, 0.5);
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 10px;
+                cursor: pointer;
+            }
+
+            /* ── 右パラメータパネル（VRoidの右スライダー群に対応） ── */
+
+            /* ============================================================
+         src/components/editor/ParamsPanel.tsx
+         describe: アクティブタブのパラメータをスライダーで調整する
+           [ ] activeTab に応じてスライダー群が切り替わる
+           [ ] 各スライダー: ラベル左・値右（小数点3桁）・スライダー全幅
+           [ ] 値は -1.000〜1.000 の正規化スケール（一部 0〜1）
+           [ ] スライダー操作で params[activeTab] が即時更新される
+           [ ] 更新は CharaPreview にリアルタイム反映される
+           [ ] セクション区切り線でパラメータをグループ化する
+           [ ] 「顔」タブのとき: 目形状13パラメータをグループ別に表示する
+        ============================================================ -->
+        #params-panel {
+            width: 240px;
+            background: #1E1E1E;
+            border-left: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        #params-header {
+            padding: 12px 16px 8px;
+            font-size: 12px;
+            font-weight: 400;
+            color: rgba(255,255,255,0.6);
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            flex-shrink: 0;
+        }
+
+        #params-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 0;
+        }
+
+        .param-row {
+            padding: 5px 16px;
+        }
+
+        .param-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 3px;
+        }
+
+        .param-label {
+            font-size: 11px;
+            color: rgba(255,255,255,0.65);
+        }
+
+        .param-value {
+            font-size: 11px;
+            color: rgba(255,255,255,0.9);
+            background: #2A2A2A;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 3px;
+            padding: 1px 6px;
+            min-width: 52px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .param-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 3px;
+            border-radius: 2px;
+            background: #444;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .param-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #4FC3F7;
+            cursor: pointer;
+        }
+
+        .param-divider {
+            border: none;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            margin: 6px 0;
+        }
+        </style>
+    </head>
+    <body>
+
+        <!-- ══════════════════════════════════════════════════════════
+         TOP BAR
+         VRoid: 「顔 / 髪型 / 体型 / 衣装 / アクセサリー / ルック」タブ
+         DrawLab: 「顔 / 目 / 眉 / 鼻 / 口 / 輪郭 / 髪」タブ
+    ══════════════════════════════════════════════════════════ -->
+
+        <!-- ============================================================
+     src/components/editor/TopBar.tsx
+     describe: 編集カテゴリタブと保存・エクスポートアクションを提供する
+       [ ] タブをクリックすると activeTab と activeCatIcon が連動して切り替わる
+       [ ] activeTab のタブが青いアンダーラインでハイライトされる
+       [ ] 右端にカメラ（スクリーンショット）・エクスポート・メニューのアイコンボタンを配置する
+       [ ] ハンバーガーアイコンで左サイドバー（プロジェクト一覧）に戻る
+    ============================================================ -->
+        <header id="top-bar">
+            <div id="top-bar-left">
+                <button class="icon-btn" title="メニュー">☰</button>
+            </div>
+            <nav id="top-tabs">
+                <div class="top-tab active">顔</div>
+                <div class="top-tab">目</div>
+                <div class="top-tab">眉</div>
+                <div class="top-tab">鼻</div>
+                <div class="top-tab">口</div>
+                <div class="top-tab">輪郭</div>
+                <div class="top-tab">髪</div>
+            </nav>
+            <div id="top-bar-actions">
+                <button class="icon-btn" title="スクリーンショット">📷</button>
+                <button class="icon-btn" title="エクスポート">↑</button>
+                <button class="icon-btn" title="その他">⋮</button>
+            </div>
+        </header>
+
+        <!-- ══════════════════════════════════════════════════════════
+         EDITOR BODY
+    ══════════════════════════════════════════════════════════ -->
+        <div id="editor-body">
+
+            <!-- カテゴリアイコンレール -->
+            <div id="cat-rail">
+                <div class="cat-icon active" title="顔セット">🎭</div>
+                <div class="cat-icon" title="目">👁</div>
+                <div class="cat-icon" title="眉">〜</div>
+                <div class="cat-icon" title="鼻">△</div>
+                <div class="cat-icon" title="口">👄</div>
+                <div class="cat-icon" title="輪郭">⬭</div>
+                <div class="cat-icon" title="髪（前）">💇</div>
+                <div class="cat-icon" title="髪（後）">🔙</div>
+            </div>
+
+            <!-- 左パーツパネル -->
+            <div id="parts-panel">
+                <div id="parts-panel-header">顔セット</div>
+
+                <div id="parts-grid">
+                    <!-- 選択中ペア -->
+                    <div class="parts-card selected">
+                        <div class="parts-card-thumb">😊</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット A (L)</div>
+                    </div>
+                    <div class="parts-card selected">
+                        <div class="parts-card-thumb">😊</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット A (R)</div>
+                    </div>
+                    <!-- 未選択ペア × 5 -->
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😐</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット B (L)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😐</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット B (R)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😶</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット C (L)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😶</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット C (R)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😌</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット D (L)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😌</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット D (R)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😏</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット E (L)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">😏</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット E (R)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">🙂</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット F (L)</div>
+                    </div>
+                    <div class="parts-card">
+                        <div class="parts-card-thumb">🙂</div>
+                        <div class="parts-check">✓</div>
+                        <div class="parts-card-label">セット F (R)</div>
+                    </div>
+                </div>
+
+                <div id="parts-panel-footer">
+                    ＞ さらにアイテムを探す
+                </div>
+            </div>
+
+            <!-- 中央プレビュー -->
+            <div id="preview-area">
+                <div id="preview-canvas">SVG プレビュー</div>
+                <button id="preview-zoom-reset">1:1</button>
+            </div>
+
+            <!-- 右パラメータパネル -->
+            <div id="params-panel">
+                <div id="params-header">パラメータ</div>
+                <div id="params-list">
+
+                    <!-- グループ 1: 目の位置・サイズ -->
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目の横幅</span>
+                            <span class="param-value">0.300</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="30" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目の縦幅</span>
+                            <span class="param-value">0.200</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="20" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目の高さ</span>
+                            <span class="param-value">-0.100</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="-10" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目の距離</span>
+                            <span class="param-value">-0.300</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="-30" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目全体を回転</span>
+                            <span class="param-value">-0.350</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="-35" />
+                    </div>
+
+                    <hr class="param-divider" />
+
+                    <!-- グループ 2: 目頭・目尻 -->
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目頭の高さ</span>
+                            <span class="param-value">-0.200</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="-20" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目頭の湾曲を抑える</span>
+                            <span class="param-value">0.000</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="0" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">目尻の高さ</span>
+                            <span class="param-value">0.000</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="0" />
+                    </div>
+
+                    <hr class="param-divider" />
+
+                    <!-- グループ 3: まぶた -->
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">上まぶたをまっすぐに</span>
+                            <span class="param-value">0.350</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="35" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">下まぶたをまっすぐに</span>
+                            <span class="param-value">0.000</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="0" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">上まぶたを下げる</span>
+                            <span class="param-value">0.450</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="45" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">下まぶたを上げる</span>
+                            <span class="param-value">0.000</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="0" />
+                    </div>
+                    <div class="param-row">
+                        <div class="param-header">
+                            <span class="param-label">ジト目</span>
+                            <span class="param-value">0.000</span>
+                        </div>
+                        <input class="param-slider" type="range" min="-100" max="100" value="0" />
+                    </div>
+
+                </div>
+            </div>
+
+        </div><!-- /#editor-body -->
+
+    </body>
+</html>
