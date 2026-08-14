@@ -1,0 +1,44 @@
+[
+  {
+    "id": "eye-basic",
+    "label": "基本の目",
+    "category": "目",
+    "partType": "eye",
+    "side": "left",
+    "difficulty": 1,
+    "desc": "左右対称の標準的な目。目頭・目尻の高さが揃った基準形状。",
+    "impressions": ["やさしい", "標準"],
+    "tags": ["基本", "標準"],
+    "svgPath": "src/assets/parts/eye/eye-basic.svg",
+    "normalizedViewBox": "0 0 100 100",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "eye-tareme",
+    "label": "たれ目",
+    "category": "目",
+    "partType": "eye",
+    "side": "left",
+    "difficulty": 1,
+    "desc": "目尻が目頭より下がった、やわらかい印象の目。",
+    "impressions": ["やさしい", "かわいい", "おっとり"],
+    "tags": ["たれ目", "#たれ目"],
+    "svgPath": "src/assets/parts/eye/eye-tareme.svg",
+    "normalizedViewBox": "0 0 100 100",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "eye-tsurime",
+    "label": "つり目",
+    "category": "目",
+    "partType": "eye",
+    "side": "left",
+    "difficulty": 1,
+    "desc": "目尻が目頭より上がった、シャープでクールな印象の目。",
+    "impressions": ["クール", "シャープ", "きつめ"],
+    "tags": ["つり目", "#つり目"],
+    "svgPath": "src/assets/parts/eye/eye-tsurime.svg",
+    "normalizedViewBox": "0 0 100 100",
+    "anchorPoints": { "primary": null, "secondary": null }
+  }
+]
