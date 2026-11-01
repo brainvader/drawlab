@@ -6,6 +6,8 @@ face-composer(`../face-composer`、ブランチ `feature/placement-flip-undo`)�
 
 ## 決定事項
 
+- 2026-11-01:テストより機能を優先する方針に変更(テストは座標変換など間違えやすい箇所だけ)。
+
 - 本体は DrawLab。face-composer は移植元として参照するだけ。
 - 最初から Tauri で作る。UI 部品は `pnpm dev`(ブラウザ)、保存・SQLite が絡むものは `pnpm tauri dev` で確認する。
 - 顔テンプレートは部位ごとの **枠(矩形)** を持つ。face-composer の下絵の枠に、眉・髪の枠を足す。faceGrid の基準点だけの形式はやめる。
@@ -20,7 +22,9 @@ face-composer(`../face-composer`、ブランチ `feature/placement-flip-undo`)�
 - [x] 初回起動時に `parts-catalog.json` を `parts` に投入(`src/storage/bootstrap.ts`)
 - [x] 画面遷移の土台(`/`・`/chara-creator/:charaId`・`/catalog`・`/shape-editor`)
 
-## 1. core(`src/core/`)
+## 1. core(`src/core/`) — 完了
+
+`import.ts`・`part.ts`・`template.ts`・`character.ts`・`render.ts`・`export.ts` を実装済み。Undo は `src/store/creator.ts` に入れた(`history.ts` は作っていない)。
 
 | ファイル | face-composer から移すもの | 新しく足すもの |
 | --- | --- | --- |
@@ -47,7 +51,10 @@ Character {
 }
 ```
 
-## 2. キャラクリエイター(`src/components/editor/`)
+## 2. キャラクリエイター(`src/components/editor/`) — ほぼ完了
+
+実装済み:プロジェクト一覧、部位選択、左右ペア、ドラッグ・数値調整、色、Undo、SQLite 自動保存、SVG/PNG 書き出し、SVG 取り込み(キャラに埋め込み)。
+未確認:Tauri アプリ上での自動保存と保存ダイアログからの書き出し。未実装:E2E。
 
 | ContextMap の部品 | 移すもの |
 | --- | --- |
