@@ -8,12 +8,13 @@ describe('パーツカタログをDBに用意する', () => {
   it('空のDBにparts-catalog.jsonの全パーツが登録される', async () => {
     const db = memoryDb()
     expect(await seedCatalog(db, catalog as CatalogEntry[])).toBe(catalog.length)
-    expect(await listParts(db)).toEqual(catalog)
+    expect(await listParts(db)).toEqual([...catalog].sort((a, b) => a.id.localeCompare(b.id)))
   })
 
-  it('既にパーツがあるDBには重ねて登録しない', async () => {
+  it('登録済みのパーツは重ねて登録せず、カタログに増えたパーツだけを追加する', async () => {
     const db = memoryDb()
-    await seedCatalog(db, catalog as CatalogEntry[])
+    await seedCatalog(db, (catalog as CatalogEntry[]).slice(0, 2))
+    expect(await seedCatalog(db, catalog as CatalogEntry[])).toBe(catalog.length - 2)
     expect(await seedCatalog(db, catalog as CatalogEntry[])).toBe(0)
     expect(await listParts(db)).toHaveLength(catalog.length)
   })

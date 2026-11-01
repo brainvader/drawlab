@@ -10,10 +10,10 @@ describe('カタログのパーツを読み込む', () => {
   it('カタログの全エントリが、同梱SVGの形状つきで読み込まれる', () => {
     const parts = bundledParts(entries)
     expect(parts.map(p => p.id)).toEqual(entries.map(e => e.id))
-    for (const p of parts) {
-      expect(p.viewBox).toEqual([0, 0, 100, 100])
-      expect(JSON.stringify(p.geometry)).toContain('"data-part":"eye"')
-    }
+    parts.forEach((p, i) => {
+      expect(p.viewBox.join(' ')).toBe(entries[i].normalizedViewBox)
+      expect(JSON.stringify(p.geometry)).toContain(`"data-part":"${entries[i].partType}"`)
+    })
     expect(parts[1]).toMatchObject({ label: 'たれ目', impressions: ['やさしい', 'かわいい', 'おっとり'], tags: ['#たれ目'] })
   })
 

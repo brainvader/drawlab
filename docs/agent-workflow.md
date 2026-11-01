@@ -35,6 +35,7 @@ src/
 | nose | 鼻 |
 | mouth | 口 |
 | hair | 髪 |
+| outline | 輪郭 |
 
 左目のみを保存する。右目は実行時にミラーリングされる(`docs/ContextMap.html` の shape-canvas 説明を参照)。
 

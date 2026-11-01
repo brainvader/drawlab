@@ -1,0 +1,5 @@
+<svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="outline">
+    <path data-role="face" d="M28 150C18 63 66 16 150 16S282 63 272 150C265 233 224 286 150 286S35 233 28 150Z" fill="#f8f7f4" stroke="#4b4651" stroke-width="3" />
+  </g>
+</svg>

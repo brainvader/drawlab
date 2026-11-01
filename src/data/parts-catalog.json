@@ -40,5 +40,47 @@
     "svgPath": "src/assets/parts/eye/eye-0003.svg",
     "normalizedViewBox": "0 0 100 100",
     "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "outline-0001",
+    "label": "たまご形の輪郭",
+    "category": "輪郭",
+    "partType": "outline",
+    "side": null,
+    "difficulty": 1,
+    "desc": "頬がふっくらした、標準的なたまご形の輪郭。",
+    "impressions": ["やさしい"],
+    "tags": ["#基本"],
+    "svgPath": "src/assets/parts/outline/outline-0001.svg",
+    "normalizedViewBox": "0 0 300 300",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "nose-0001",
+    "label": "三角の鼻",
+    "category": "鼻",
+    "partType": "nose",
+    "side": null,
+    "difficulty": 1,
+    "desc": "小さな逆三角形で示す、シンプルな鼻。",
+    "impressions": ["かわいい"],
+    "tags": ["#基本", "#デフォルメ"],
+    "svgPath": "src/assets/parts/nose/nose-0001.svg",
+    "normalizedViewBox": "0 0 32 34",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "mouth-0001",
+    "label": "一本線の口",
+    "category": "口",
+    "partType": "mouth",
+    "side": null,
+    "difficulty": 1,
+    "desc": "横一本の線で示す、無表情の口。",
+    "impressions": ["クール"],
+    "tags": ["#基本", "#無表情"],
+    "svgPath": "src/assets/parts/mouth/mouth-0001.svg",
+    "normalizedViewBox": "0 0 80 40",
+    "anchorPoints": { "primary": null, "secondary": null }
   }
 ]

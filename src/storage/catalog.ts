@@ -8,17 +8,17 @@ interface PartRow {
   impressions: string; tags: string; svg_path: string; normalized_view_box: string; anchor_points: string | null
 }
 
-/** Registers the bundled catalog into an empty parts table. Returns how many parts were inserted. */
+/** Registers bundled catalog parts the DB does not have yet. Existing rows are left as they are. Returns how many parts were inserted. */
 export async function seedCatalog(db: Sql, entries: CatalogEntry[]): Promise<number> {
-  const [{ count }] = await db.select<{ count: number }>('SELECT COUNT(*) AS count FROM parts')
-  if (count > 0) return 0
-  for (const e of entries) {
+  const known = new Set((await db.select<{ id: string }>('SELECT id FROM parts')).map(r => r.id))
+  const missing = entries.filter(e => !known.has(e.id))
+  for (const e of missing) {
     await db.execute(
       'INSERT INTO parts (id, label, category, part_type, side, difficulty, description, impressions, tags, svg_path, normalized_view_box, anchor_points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [e.id, e.label, e.category, e.partType, e.side, e.difficulty, e.desc, JSON.stringify(e.impressions), JSON.stringify(e.tags), e.svgPath, e.normalizedViewBox, e.anchorPoints == null ? null : JSON.stringify(e.anchorPoints)],
     )
   }
-  return entries.length
+  return missing.length
 }
 
 export async function listParts(db: Sql): Promise<CatalogEntry[]> {
