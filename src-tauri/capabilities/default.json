@@ -11,6 +11,8 @@
     "sql:default",
     "sql:allow-execute",
     "dialog:default",
-    "fs:default"
+    "fs:default",
+    "fs:allow-write-file",
+    "fs:allow-write-text-file"
   ]
 }
