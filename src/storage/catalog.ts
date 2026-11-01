@@ -1,20 +1,7 @@
 import type { Sql } from './db'
+import type { CatalogEntry } from '../core/part'
 
-/** One entry of src/data/parts-catalog.json (schema: docs/agent-workflow.md §3). */
-export interface CatalogEntry {
-  id: string
-  label: string
-  category: string
-  partType: string
-  side: string | null
-  difficulty: number
-  desc: string
-  impressions: string[]
-  tags: string[]
-  svgPath: string
-  normalizedViewBox: string
-  anchorPoints: unknown
-}
+export type { CatalogEntry }
 
 interface PartRow {
   id: string; label: string; category: string; part_type: string; side: string | null; difficulty: number; description: string
