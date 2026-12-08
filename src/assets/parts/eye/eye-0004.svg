@@ -1,0 +1,18 @@
+<svg viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="eye" data-side="left">
+    <path data-role="white-eye"
+      data-point-inner-canthus="5,29" data-point-outer-canthus="59,10"
+      data-point-upper-apex="30.9,14.6" data-point-lower-nadir="34.3,35.6"
+      data-point-pupil-center="31,27"
+      d="M5,29 C20,17 41,9 59,10 C49,40 21,42 5,29 Z" fill="white" />
+    <path data-role="lower-lid"
+      data-point-inner-canthus="5,29" data-point-outer-canthus="59,10"
+      data-point-lower-nadir="34.3,35.6"
+      d="M5,29 C21,42 49,40 59,10" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" />
+    <ellipse data-role="pupil" data-point-pupil-center="31,27" cx="31" cy="27" rx="4" ry="9" fill="#4b4651" />
+    <path data-role="upper-lid"
+      data-point-inner-canthus="5,29" data-point-outer-canthus="59,10"
+      data-point-upper-apex="30.9,14.6"
+      d="M5,29 C20,17 41,9 59,10" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" />
+  </g>
+</svg>

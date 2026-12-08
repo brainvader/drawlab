@@ -12,14 +12,10 @@ import { emptyCharacter, parseCharacter } from '@/core/character'
 import { place } from '@/core/render'
 import { exportPng, exportSvg } from '@/core/export'
 import { openDatabase } from '@/storage/db'
-import { loadCharacter, saveCharacter } from '@/storage/characters'
+import { persistCreator as persist } from '@/storage/persist'
+import { loadCharacter } from '@/storage/characters'
 import { lookupFor, useCreator } from '@/store/creator'
 import { saveFile } from '@/lib/saveFile'
-
-async function persist() {
-  const s = useCreator.getState()
-  await saveCharacter(await openDatabase(), { id: s.charaId!, name: s.name.trim() || '名称未設定', data: s.character })
-}
 
 export function CharaCreatorPage() {
   const { charaId } = useParams()
@@ -29,6 +25,8 @@ export function CharaCreatorPage() {
   const notify = (text: string, error?: boolean) => setMessage({ text, error })
 
   useEffect(() => {
+    // Coming back from the shape editor: keep the open character and its undo history.
+    if (useCreator.getState().charaId === charaId) { setReady(true); return }
     let cancelled = false
     setReady(false)
     void (async () => {

@@ -9,6 +9,10 @@ import type { Slot } from '@/core/template'
 
 export const catalogParts: PartDefinition[] = bundledParts(catalog as CatalogEntry[])
 const catalogById = new Map(catalogParts.map(p => [p.id, p]))
+export function addCatalogPart(p: PartDefinition) {
+  if (catalogById.has(p.id)) return
+  catalogParts.push(p); catalogById.set(p.id, p)
+}
 export const lookupFor = (c: Character): PartLookup => id => catalogById.get(id) ?? c.customParts.find(p => p.id === id)
 
 export type RailItem = Slot | 'free'

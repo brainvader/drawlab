@@ -1,17 +1,25 @@
 import type { VectorNode } from './import'
-import type { Placed } from './render'
+import type { PartShape, Placed } from './render'
 import { scopedAttributes, transformAttr } from './render'
 import { faceTemplate } from './template'
 
 const ns = 'http://www.w3.org/2000/svg'
 
-function appendNodes(parent: Element, nodes: VectorNode[], prefix: string) {
+function appendNodes(parent: Element, nodes: VectorNode[], prefix?: string) {
   for (const node of nodes) {
     const el = document.createElementNS(ns, node.type)
-    for (const [k, v] of Object.entries(scopedAttributes(node.attributes, prefix))) el.setAttribute(k, v)
+    for (const [k, v] of Object.entries(prefix === undefined ? node.attributes : scopedAttributes(node.attributes, prefix))) el.setAttribute(k, v)
     appendNodes(el, node.children, prefix)
     parent.appendChild(el)
   }
+}
+
+/** A part on its own as an SVG file. */
+export function partSvg(part: PartShape) {
+  const root = document.createElementNS(ns, 'svg')
+  root.setAttribute('viewBox', part.viewBox.join(' '))
+  appendNodes(root, part.geometry)
+  return new XMLSerializer().serializeToString(root)
 }
 
 /** Transparent-background SVG of the placed parts, without editor guides. */

@@ -45,7 +45,7 @@ Character {
     partId: string
     transform: { x, y, scaleX, scaleY, rotation }   // 枠を基準にした相対値
     pair?: { spacing: number }     // 目・眉は左だけ持ち、右は描画時に反転
-    shape?: { [point]: [dx, dy] }  // 制御点の調整。パーツ本体は書き換えない
+    shape?: { points: { [point]: [dx, dy] }, iris, pupil, upper, lower }  // 制御点の移動量と、虹彩・瞳孔・線の倍率。パーツ本体は書き換えない
     color?: { line, fill, iris, ... }
   }]
 }
@@ -68,13 +68,16 @@ Character {
 - E2E:新規作成 → パーツ選択 → 保存 → PNG 書き出し。
 - lucide-react は v1 系。face-composer(0.468)のアイコン名を移すときに確認する。
 
-## 3. シェイプエディター(`src/components/shape/` + `src/core/shape.ts`)
+## 3. シェイプエディター(`src/components/shape/` + `src/core/shape.ts`) — ほぼ完了
+
+実装済み:下記のすべて(言葉での調整を除く)。目だけが対象で、5つの制御点がそろったパーツを編集できる。登録したパーツのSVGは SQLite の `parts.svg` に入り、ID は同梱パーツと衝突しないよう `eye-u0001` 形式にする。
+未確認:Tauri アプリ上での図鑑登録とキャラへの反映の保存。
 
 - 制御点の読み取りと差分適用。同じ制御点を持つ部品をすべて更新する(`agent-workflow.md` §6)。
 - 5点のドラッグ、右目の自動反転、パラメータ、プリセット、Undo。
 - 「キャラクリエイターで使う」→ レイヤーの `shape` 差分。「図鑑に登録」→ 新しいパーツ。
 - 言葉での調整(`ShapeLLMPanel`)は対象外(`agent-workflow.md` §8)。
-- プロトタイプはリポジトリ内に見当たらない。見つからなければ `ContextMap.eye.html` の仕様から作る。
+- 仕様は `ContextMap.eye.html`。
 
 ## 4. パーツ図鑑(`src/components/catalog/`)
 

@@ -2,6 +2,8 @@ import type { VectorNode, ViewBox } from './import'
 import { tags, safeAttribute } from './import'
 import { faceTemplate } from './template'
 import type { Slot } from './template'
+import { validShape } from './shape'
+import type { Shape } from './shape'
 
 /** Adjustment relative to where the template fits the part: offsets in px, scales as multipliers. */
 export interface Transform { x: number; y: number; scaleX: number; scaleY: number; rotation: number }
@@ -15,6 +17,7 @@ export interface Layer {
   spacing?: number
   flipX?: boolean
   color?: LayerColor
+  shape?: Shape
   visible: boolean
   locked: boolean
 }
@@ -30,11 +33,11 @@ const slotRank = new Map<string, number>(faceTemplate.slots.map((s, i) => [s.slo
 /** Template slots in template order, then free layers in the order they were added. */
 export const drawOrder = (layers: Layer[]) => [...layers].sort((a, b) => (slotRank.get(a.slot) ?? Infinity) - (slotRank.get(b.slot) ?? Infinity))
 
-/** Puts a part in a template slot, replacing the slot's current part but keeping its adjustments. */
+/** Puts a part in a template slot, replacing the slot's current part. Placement and color carry over; a shape belongs to its part and does not. */
 export function setSlotPart(c: Character, slot: Slot, partId: string | null): Character {
   const current = c.layers.find(l => l.slot === slot)
   if (partId === null) return { ...c, layers: c.layers.filter(l => l !== current) }
-  if (current) return { ...c, layers: c.layers.map(l => l === current ? { ...l, partId } : l) }
+  if (current) return { ...c, layers: c.layers.map(l => l === current ? { ...l, partId, shape: l.partId === partId ? l.shape : undefined } : l) }
   return { ...c, layers: [...c.layers, { id: uid(), slot, partId, transform: identity(), visible: true, locked: false }] }
 }
 
@@ -74,6 +77,7 @@ export function parseCharacter(data: unknown): Character {
   for (const l of d.layers) {
     const t = l?.transform
     if (!l || !id(l.id) || !slots.has(l.slot) || typeof l.partId !== 'string' || typeof l.visible !== 'boolean' || typeof l.locked !== 'boolean' || !t || !['x', 'y', 'scaleX', 'scaleY', 'rotation'].every(k => finite(t[k as keyof Transform])) || t.scaleX <= 0 || t.scaleY <= 0 || (l.spacing !== undefined && !finite(l.spacing)) || (l.flipX !== undefined && typeof l.flipX !== 'boolean')) fail()
+    if (l.shape !== undefined && !validShape(l.shape)) fail()
     if (l.color && Object.values(l.color).some(v => typeof v !== 'string' || !/^#[0-9a-f]{3,8}$/i.test(v))) fail()
   }
   return d

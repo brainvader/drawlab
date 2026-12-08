@@ -1,4 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import sachi from '../../src-tauri/src/migrations/0003_sachi.sql?raw'
+import { parseCharacter } from '../core/character'
+import { place } from '../core/render'
+import { lookupFor } from '../store/creator'
 import { memoryDb } from './memoryDb'
 import { saveCharacter, loadCharacter, listCharacters, deleteCharacter } from './characters'
 
@@ -28,5 +32,14 @@ describe('キャラクターを保存・読み込みする', () => {
     await deleteCharacter(db, 'a')
     expect(await loadCharacter(db, 'a')).toBeNull()
     expect(await listCharacters(db)).toHaveLength(1)
+  })
+})
+
+describe('公式キャラクターのさち', () => {
+  it('エディターで開けて、輪郭・両目・鼻・口がすべて描かれる', async () => {
+    const db = memoryDb()
+    await db.execute(sachi)
+    const c = parseCharacter((await loadCharacter(db, 'sachi'))!.data)
+    expect(place(c, lookupFor(c)).map(p => p.layer.partId)).toEqual(['outline-0001', 'eye-0004', 'eye-0004', 'nose-0001', 'mouth-0001'])
   })
 })

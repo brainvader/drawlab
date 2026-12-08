@@ -42,6 +42,20 @@
     "anchorPoints": { "primary": null, "secondary": null }
   },
   {
+    "id": "eye-0004",
+    "label": "猫目",
+    "category": "目",
+    "partType": "eye",
+    "side": "left",
+    "difficulty": 1,
+    "desc": "目尻が大きく上がり、瞳孔が縦に細長い猫のような目。",
+    "impressions": ["クール", "ミステリアス"],
+    "tags": ["#猫目", "#つり目", "#デフォルメ"],
+    "svgPath": "src/assets/parts/eye/eye-0004.svg",
+    "normalizedViewBox": "0 0 64 44",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
     "id": "outline-0001",
     "label": "たまご形の輪郭",
     "category": "輪郭",

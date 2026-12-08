@@ -5,10 +5,11 @@ import App from "./App";
 import { initStorage } from "./storage/bootstrap";
 
 // Plain `pnpm dev` in a browser has no SQLite; screens must still render there.
-if (isTauri()) initStorage().catch((e) => console.error("Failed to initialize storage", e));
+// Registered parts must be loaded before any screen draws a character.
+const ready = isTauri() ? initStorage().catch((e) => console.error("Failed to initialize storage", e)) : Promise.resolve();
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+ready.then(() => ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>,
-);
+));

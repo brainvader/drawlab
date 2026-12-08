@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Eye, EyeOff, FlipHorizontal2, Lock, LockOpen, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, FlipHorizontal2, Lock, LockOpen, RotateCcw, Spline, Trash2 } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { identity } from '@/core/character'
 import type { LayerColor } from '@/core/character'
 import { slotSpec } from '@/core/template'
-import { catalogParts, useCreator } from '@/store/creator'
+import { readEyePoints } from '@/core/shape'
+import { catalogParts, lookupFor, useCreator } from '@/store/creator'
 import { railLabel } from './CategoryRail'
 
 const round = (v: number) => String(Math.round(v * 100) / 100)
@@ -42,7 +44,7 @@ function ColorField({ label, value, onChange }: { label: string; value?: string;
 }
 
 export function ParamsPanel() {
-  const { character, selected, update, transform, remove, reorder } = useCreator()
+  const { charaId, character, selected, update, transform, remove, reorder } = useCreator()
   const l = character.layers.find(l => l.id === selected)
   if (!l) return (
     <aside className="flex flex-col items-center justify-center border-l bg-background p-6 text-center text-xs leading-6 text-muted-foreground">
@@ -57,6 +59,7 @@ export function ParamsPanel() {
     if (v === undefined) delete color[key]
     update(l.id, { color: Object.keys(color).length ? color : undefined })
   }
+  const shape = lookupFor(character)(l.partId), reshapable = l.slot === 'eye' && !locked && !!shape && !!readEyePoints(shape.geometry)
   const free = l.slot === 'free', frees = character.layers.filter(x => x.slot === 'free')
 
   return (
@@ -70,6 +73,9 @@ export function ParamsPanel() {
           <Button variant="outline" size="icon-xs" aria-label="調整をリセット" title="位置・大きさ・回転をリセット" disabled={locked} onClick={() => update(l.id, { transform: identity(), spacing: undefined })}><RotateCcw /></Button>
         </div>
       </div>
+      {reshapable && <Section title="形">
+        <Button asChild variant="outline" size="xs" className="w-full"><Link to={`/shape-editor?chara=${charaId}&layer=${l.id}`}><Spline />形を編集{l.shape ? '（調整済み）' : ''}</Link></Button>
+      </Section>}
       <Section title="位置（枠からのずれ）">
         <div className="grid grid-cols-2 gap-2">
           <NumberField label="X" value={t.x} suffix="px" disabled={locked} onChange={x => transform(l.id, { x })} />
