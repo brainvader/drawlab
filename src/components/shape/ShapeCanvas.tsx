@@ -60,7 +60,7 @@ export function ShapeCanvas({ part, kind, base, color, showPoints }: { part: Par
               </g>
             )
           })}
-          {showPoints && [...new Set([hover, selected])].filter((k): k is string => !!k).map(k => (
+          {showPoints && [...new Set([hover, selected])].filter((k): k is string => !!k && !!label(k)).map(k => (
             <text key={k} x={points[k][0]} y={points[k][1] - 3.5 * unit} textAnchor="middle" fontSize={4 * unit} fill="#6d28d9" stroke="white" strokeWidth={unit} paintOrder="stroke" pointerEvents="none">{label(k)}</text>
           ))}
         </g>

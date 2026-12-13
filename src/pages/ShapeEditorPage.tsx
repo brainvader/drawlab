@@ -46,6 +46,8 @@ export function ShapeEditorPage() {
 
   // Keyed by which part is open, not by its saved shape: saving must not reset the undo history.
   useEffect(() => { load(layer?.shape); setLabel(null); setMessage('') }, [partId, layer?.id])
+  // The store outlives the page: leave nothing (such as a selected eyebrow point) for the next part opened.
+  useEffect(() => () => load(), [])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
