@@ -29,7 +29,8 @@ export function ShapeEditorPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { charaId, character, update } = useCreator()
-  const { shape, load, undo, redo, past, future } = useShape()
+  const shapeStore = useShape(), { shape, load, undo, redo, past, future } = shapeStore
+  const editing = { ...shapeStore, mergeKey: () => useShape.getState().mergeKey }
   const [showPoints, setShowPoints] = useState(true)
   const [label, setLabel] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -109,7 +110,7 @@ export function ShapeEditorPage() {
       </header>
       {part && kind && base ? (
         <main className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)_200px]">
-          <ShapeControls kind={kind} base={base} viewBox={part.viewBox} />
+          <ShapeControls kind={kind} base={base} viewBox={part.viewBox} editing={editing} className="min-h-0 overflow-y-auto border-r bg-background" />
           <div className="flex min-h-0 flex-col gap-2 bg-muted/40 p-4">
             <ShapeCanvas part={part} kind={kind} base={base} color={layer?.color} showPoints={showPoints} />
             <div className="flex justify-center gap-1">

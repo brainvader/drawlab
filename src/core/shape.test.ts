@@ -88,3 +88,15 @@ describe('眉と輪郭の制御点を動かして形を変える', () => {
     expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])
   })
 })
+
+describe('目は元の形でもまぶたの内側だけに描く', () => {
+  const clipped = (nodes: VectorNode[]): string[] => nodes.flatMap(n => [...n.attributes['clip-path'] ? [n.attributes['data-role']] : [], ...clipped(n.children)])
+  it('形を変えていない目でも、白目・虹彩・瞳孔・ハイライトを切り抜く', () => {
+    expect(clipped(applyShape(eye.geometry)).sort()).toEqual(['highlight', 'iris', 'pupil', 'white-eye'])
+    expect(clipped(applyShape(eye.geometry, emptyShape()))).toHaveLength(4)
+  })
+  it('眉は形を変えていなければそのまま', () => {
+    const brow = importSvg(brow0001).geometry
+    expect(applyShape(brow)).toBe(brow)
+  })
+})

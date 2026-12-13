@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { lerpShape, movePoint, shapedPoints } from '@/core/shape'
-import type { Points, ShapeKind } from '@/core/shape'
+import type { Points, Shape, ShapeKind } from '@/core/shape'
 import type { ViewBox } from '@/core/import'
-import { useShape } from '@/store/shape'
 import { cn } from '@/lib/utils'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -15,8 +14,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const round = (n: number) => Math.round(n * 10) / 10
 const signed = (v: number) => `${v > 0 ? '+' : ''}${round(v)}`
 
-export function ShapeControls({ kind, base, viewBox }: { kind: ShapeKind; base: Points; viewBox: ViewBox }) {
-  const { shape, selected, select, edit, breakMerge } = useShape()
+/** How a shape is read and changed: the shape editor's own store, or a layer of the open character. */
+export interface ShapeEditing {
+  shape: Shape; selected: string | null
+  select: (point: string | null) => void
+  /** Consecutive edits sharing a merge key form one undo step until breakMerge. */
+  edit: (shape: Shape, mergeKey?: string) => void
+  breakMerge: () => void
+  mergeKey: () => string | null
+}
+
+export function ShapeControls({ kind, base, viewBox, editing, className }: { kind: ShapeKind; base: Points; viewBox: ViewBox; editing: ShapeEditing; className?: string }) {
+  const { shape, selected, select, edit, breakMerge } = editing
   const points = shapedPoints(base, shape), [vx, vy, vw, vh] = viewBox
   const sliders = useMemo(() => kind.sliders(base, viewBox), [kind, base, viewBox])
   const frame = useRef(0)
@@ -35,7 +44,7 @@ export function ShapeControls({ kind, base, viewBox }: { kind: ShapeKind; base: 
     edit(from, 'preset')
     const tick = (now: number) => {
       // An edit or undo made meanwhile wins over the rest of the animation.
-      if (useShape.getState().mergeKey !== 'preset') return
+      if (editing.mergeKey() !== 'preset') return
       const t = Math.max(0, Math.min(1, (now - began) / 200))
       edit(t === 1 ? to : lerpShape(from, to, t * (2 - t)), 'preset')
       if (t < 1) frame.current = requestAnimationFrame(tick)
@@ -46,7 +55,7 @@ export function ShapeControls({ kind, base, viewBox }: { kind: ShapeKind; base: 
   const spec = selected ? kind.points.find(p => p.key === selected) : undefined
 
   return (
-    <aside className="min-h-0 overflow-y-auto border-r bg-background">
+    <div className={className}>
       <Section title="プリセット">
         <div className="flex flex-wrap gap-1.5">{kind.presets.map(p => <Button key={p.id} variant="outline" size="xs" onClick={() => preset(p.shape)}>{p.label}</Button>)}</div>
       </Section>
@@ -84,6 +93,6 @@ export function ShapeControls({ kind, base, viewBox }: { kind: ShapeKind; base: 
         )}
         {kind.symmetric && <p className="mt-2 text-[10px] leading-5 text-muted-foreground">左半分の点を動かすと、右半分も鏡写しで動きます。頭頂とあご先は上下にだけ動きます。</p>}
       </Section>
-    </aside>
+    </div>
   )
 }

@@ -133,7 +133,7 @@ function clipToLids(geometry: VectorNode[]): VectorNode[] {
   const upper = lid('upper-lid'), lower = lid('lower-lid')
   if (!upper || !lower) return geometry
   const clip = (nodes: VectorNode[]): VectorNode[] => nodes.filter(n => !(n.type === 'defs' && n.children[0]?.attributes.id === clipId)).map(n =>
-    /^(iris|pupil|highlight)$/.test(n.attributes['data-role'] ?? '') && (!n.attributes['clip-path'] || n.attributes['clip-path'] === `url(#${clipId})`) ? { ...n, attributes: { ...n.attributes, 'clip-path': `url(#${clipId})` } } : { ...n, children: clip(n.children) })
+    /^(white-eye|iris|pupil|highlight)$/.test(n.attributes['data-role'] ?? '') && (!n.attributes['clip-path'] || n.attributes['clip-path'] === `url(#${clipId})`) ? { ...n, attributes: { ...n.attributes, 'clip-path': `url(#${clipId})` } } : { ...n, children: clip(n.children) })
   // Filling an open lid closes it along the line between the corners, so the two lids
   // together cover the opening. Even-odd removes the part under an upper lid lowered past that line.
   const opening: VectorNode = { type: 'defs', attributes: {}, children: [{ type: 'clipPath', attributes: { id: clipId }, children: [{ type: 'path', attributes: { d: `${upper} ${lower}`, 'clip-rule': 'evenodd' }, children: [] }] }] }
@@ -290,9 +290,12 @@ function applyWarp(kind: ShapeKind, geometry: VectorNode[], from: Points, shape:
 }
 
 export function applyShape(geometry: VectorNode[], shape?: Shape): VectorNode[] {
-  const read = shape && !isEmptyShape(shape) ? readPoints(geometry) : null
-  if (!shape || !read) return geometry
-  return read.kind === eye ? applyEye(geometry, read.points, shape) : applyWarp(read.kind, geometry, read.points, shape)
+  const read = readPoints(geometry)
+  if (!read) return geometry
+  const changed = !!shape && !isEmptyShape(shape)
+  // An eye drawn with its white or iris past the lids is clipped to the opening even in its original shape.
+  if (read.kind === eye) return changed ? applyEye(geometry, read.points, shape) : clipToLids(geometry)
+  return changed ? applyWarp(read.kind, geometry, read.points, shape) : geometry
 }
 
 /** True for a one-sided part drawn with its nose side on the left, which belongs on the viewer's right. */

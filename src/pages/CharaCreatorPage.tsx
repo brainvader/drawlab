@@ -9,12 +9,13 @@ import { ParamsPanel } from '@/components/editor/ParamsPanel'
 import { TopBar } from '@/components/editor/TopBar'
 import type { SaveState } from '@/components/editor/TopBar'
 import { emptyCharacter, parseCharacter } from '@/core/character'
-import { place } from '@/core/render'
+import { place, toAbsolute } from '@/core/render'
 import { exportPng, exportSvg } from '@/core/export'
 import { openDatabase } from '@/storage/db'
 import { persistCreator as persist } from '@/storage/persist'
 import { loadCharacter } from '@/storage/characters'
 import { faceTemplate } from '@/core/template'
+import { emptyShape, isEmptyShape, movePoint, readPoints, shapedPoints } from '@/core/shape'
 import { catalogParts, lookupFor, useCreator } from '@/store/creator'
 import { saveFile } from '@/lib/saveFile'
 
@@ -72,6 +73,20 @@ export function CharaCreatorPage() {
       if (/INPUT|TEXTAREA/.test((e.target as HTMLElement).tagName)) return
       const s = useCreator.getState(), l = s.character.layers.find(l => l.id === s.selected)
       if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) s.redo(); else s.undo(); return }
+      // While a shape is edited, Esc and the arrow keys act on its control points.
+      const shaped = s.shaping ? s.character.layers.find(l => l.id === s.shaping) : undefined
+      if (shaped) {
+        if (e.key === 'Escape') { if (s.shapePoint) s.selectPoint(null); else s.setShaping(null) }
+        const part = lookupFor(s.character)(shaped.partId), read = part && readPoints(part.geometry)
+        if (read && s.shapePoint && e.key.startsWith('Arrow')) {
+          e.preventDefault()
+          // Right moves right on screen even when the edited copy is drawn flipped.
+          const n = e.shiftKey ? 5 : 1, dx = toAbsolute(shaped, part).flipX ? -1 : 1, shape = shaped.shape ?? emptyShape(), [x, y] = shapedPoints(read.points, shape)[s.shapePoint]
+          const next = movePoint(read.kind, read.points, shape, s.shapePoint, [x + dx * (e.key === 'ArrowRight' ? n : e.key === 'ArrowLeft' ? -n : 0), y + (e.key === 'ArrowDown' ? n : e.key === 'ArrowUp' ? -n : 0)], part.viewBox)
+          s.update(shaped.id, { shape: isEmptyShape(next) ? undefined : next }, `nudge:${s.shapePoint}`)
+        }
+        return
+      }
       if (e.key === 'Escape') s.select(null)
       if (l && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); s.remove(l.id) }
       if (l && !l.locked && e.key.startsWith('Arrow')) {

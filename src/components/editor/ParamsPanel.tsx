@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Eye, EyeOff, FlipHorizontal2, Lock, LockOpen, RotateCcw, Spline, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookPlus, Check, Eye, EyeOff, FlipHorizontal2, Lock, LockOpen, RotateCcw, Spline, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { identity } from '@/core/character'
@@ -8,7 +8,9 @@ import type { LayerColor } from '@/core/character'
 import { slotSpec } from '@/core/template'
 import { readPoints } from '@/core/shape'
 import { catalogParts, lookupFor, useCreator } from '@/store/creator'
+import { ShapeControls } from '@/components/shape/ShapeControls'
 import { railLabel } from './CategoryRail'
+import { useLayerShape } from './useLayerShape'
 
 const round = (v: number) => String(Math.round(v * 100) / 100)
 
@@ -44,7 +46,8 @@ function ColorField({ label, value, onChange }: { label: string; value?: string;
 }
 
 export function ParamsPanel() {
-  const { charaId, character, selected, update, transform, remove, reorder } = useCreator()
+  const { charaId, character, selected, update, transform, remove, reorder, setShaping } = useCreator()
+  const editingShape = useLayerShape()
   const l = character.layers.find(l => l.id === selected)
   if (!l) return (
     <aside className="flex flex-col items-center justify-center border-l bg-background p-6 text-center text-xs leading-6 text-muted-foreground">
@@ -60,6 +63,25 @@ export function ParamsPanel() {
     update(l.id, { color: Object.keys(color).length ? color : undefined })
   }
   const shape = lookupFor(character)(l.partId), reshapable = !locked && !!shape && !!readPoints(shape.geometry)
+  if (editingShape && editingShape.layer.id === l.id) {
+    const { kind, base, part, editing } = editingShape
+    return (
+      <aside className="flex min-h-0 flex-col overflow-y-auto border-l bg-background">
+        <div className="flex items-start gap-2 border-b px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] tracking-widest text-muted-foreground">{railLabel(l.slot)}・形を編集中</p>
+            <p className="mt-1 truncate text-sm font-semibold">{name}</p>
+          </div>
+          <Button size="xs" title="形の編集を終える（Esc）" onClick={() => setShaping(null)}><Check />完了</Button>
+        </div>
+        <p className="border-b px-4 py-2 text-[10px] leading-5 text-muted-foreground">キャンバス上の点をドラッグして形を変えます。{kind.sides ? '反対側も鏡写しで動きます。' : ''}変更はそのままキャラに保存され、Ctrl+Zで戻せます。</p>
+        <ShapeControls kind={kind} base={base} viewBox={part.viewBox} editing={editing} />
+        <div className="p-3">
+          <Button asChild variant="outline" size="xs" className="w-full"><Link to={`/shape-editor?chara=${charaId}&layer=${l.id}`}><BookPlus />この形を図鑑に登録（別画面）</Link></Button>
+        </div>
+      </aside>
+    )
+  }
   const free = l.slot === 'free', frees = character.layers.filter(x => x.slot === 'free')
 
   return (
@@ -74,7 +96,7 @@ export function ParamsPanel() {
         </div>
       </div>
       {reshapable && <Section title="形">
-        <Button asChild variant="outline" size="xs" className="w-full"><Link to={`/shape-editor?chara=${charaId}&layer=${l.id}`}><Spline />形を編集{l.shape ? '（調整済み）' : ''}</Link></Button>
+        <Button variant="outline" size="xs" className="w-full" onClick={() => setShaping(l.id)}><Spline />形を編集{l.shape ? '（調整済み）' : ''}</Button>
       </Section>}
       <Section title="位置（枠からのずれ）">
         <div className="grid grid-cols-2 gap-2">

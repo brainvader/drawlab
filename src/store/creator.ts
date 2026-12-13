@@ -39,11 +39,15 @@ export type RailItem = Slot | 'free'
 interface State {
   charaId: string | null; name: string; character: Character
   selected: string | null; activeSlot: RailItem
+  /** The layer whose shape is being edited on the canvas, and its selected control point. */
+  shaping: string | null; shapePoint: string | null
   past: Character[]; future: Character[]; mergeKey: string | null; mergeAt: number
   load: (charaId: string, name: string, character: Character) => void
   rename: (name: string) => void
   setActiveSlot: (slot: RailItem) => void
   select: (layerId: string | null) => void
+  setShaping: (layerId: string | null) => void
+  selectPoint: (point: string | null) => void
   choosePart: (slot: Slot, partId: string | null) => void
   addCustomParts: (parts: CustomPart[], slot: RailItem) => void
   addFree: (partId: string) => void
@@ -60,15 +64,19 @@ const commit = (s: State, character: Character, key?: string) => {
   return { character, past: merge ? s.past : [...s.past.slice(-99), s.character], future: merge ? s.future : [], mergeKey: key ?? null, mergeAt: now }
 }
 const keepSelection = (s: State, c: Character) => c.layers.some(l => l.id === s.selected) ? s.selected : null
+// Shape editing belongs to the selected layer and ends when another one is selected.
+const followSelection = (s: State, selected: string | null) => selected === s.shaping ? {} : { shaping: null, shapePoint: null }
 
 export const useCreator = create<State>(set => ({
-  charaId: null, name: '', character: emptyCharacter(), selected: null, activeSlot: 'outline',
+  charaId: null, name: '', character: emptyCharacter(), selected: null, activeSlot: 'outline', shaping: null, shapePoint: null,
   past: [], future: [], mergeKey: null, mergeAt: 0,
-  load: (charaId, name, character) => set({ charaId, name, character, selected: null, past: [], future: [], mergeKey: null }),
+  load: (charaId, name, character) => set({ charaId, name, character, selected: null, shaping: null, shapePoint: null, past: [], future: [], mergeKey: null }),
   rename: name => set({ name }),
-  setActiveSlot: activeSlot => set(s => ({ activeSlot, selected: s.character.layers.find(l => l.slot === activeSlot)?.id ?? (activeSlot === 'free' ? s.selected : null) })),
-  select: selected => set(s => ({ selected, activeSlot: s.character.layers.find(l => l.id === selected)?.slot ?? s.activeSlot })),
-  choosePart: (slot, partId) => set(s => { const character = setSlotPart(s.character, slot, partId); return { ...commit(s, character), selected: character.layers.find(l => l.slot === slot)?.id ?? null } }),
+  setActiveSlot: activeSlot => set(s => { const selected = s.character.layers.find(l => l.slot === activeSlot)?.id ?? (activeSlot === 'free' ? s.selected : null); return { activeSlot, selected, ...followSelection(s, selected) } }),
+  select: selected => set(s => ({ selected, activeSlot: s.character.layers.find(l => l.id === selected)?.slot ?? s.activeSlot, ...followSelection(s, selected) })),
+  setShaping: shaping => set(s => ({ shaping, shapePoint: null, mergeKey: null, ...shaping && { selected: shaping, activeSlot: s.character.layers.find(l => l.id === shaping)?.slot ?? s.activeSlot } })),
+  selectPoint: shapePoint => set({ shapePoint }),
+  choosePart: (slot, partId) => set(s => { const character = setSlotPart(s.character, slot, partId); return { ...commit(s, character), selected: character.layers.find(l => l.slot === slot)?.id ?? null, shaping: null, shapePoint: null } }),
   addCustomParts: (parts, slot) => set(s => {
     let character: Character = { ...s.character, customParts: [...s.character.customParts, ...parts] }, selected = s.selected
     if (slot === 'free') for (const p of parts) { const r = addFreeLayer(character, p.id); character = r.character; selected = r.layerId }
@@ -83,7 +91,7 @@ export const useCreator = create<State>(set => ({
     if (!l || l.locked) return {}
     return commit(s, updateLayer(s.character, id, { transform: { ...l.transform, ...patch } }), key)
   }),
-  remove: id => set(s => { const l = s.character.layers.find(l => l.id === id); if (!l || l.locked) return {}; return { ...commit(s, removeLayer(s.character, id)), selected: null } }),
+  remove: id => set(s => { const l = s.character.layers.find(l => l.id === id); if (!l || l.locked) return {}; return { ...commit(s, removeLayer(s.character, id)), selected: null, shaping: null, shapePoint: null } }),
   reorder: (id, direction) => set(s => commit(s, reorderFree(s.character, id, direction))),
   undo: () => set(s => { const prev = s.past[s.past.length - 1]; if (!prev) return {}; return { character: prev, past: s.past.slice(0, -1), future: [s.character, ...s.future], mergeKey: null, selected: keepSelection(s, prev) } }),
   redo: () => set(s => { const next = s.future[0]; if (!next) return {}; return { character: next, past: [...s.past, s.character], future: s.future.slice(1), mergeKey: null, selected: keepSelection(s, next) } }),
