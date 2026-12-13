@@ -23,6 +23,23 @@ export interface PartDefinition extends Omit<CatalogEntry, 'svgPath' | 'normaliz
   geometry: VectorNode[]
 }
 
+/** Part types and their catalog category names (docs/agent-workflow.md §2), in the order they are listed. */
+export const partTypes = [
+  { partType: 'outline', category: '輪郭' }, { partType: 'hair', category: '髪' }, { partType: 'eyebrow', category: '眉' },
+  { partType: 'eye', category: '目' }, { partType: 'nose', category: '鼻' }, { partType: 'mouth', category: '口' },
+] as const
+export const categoryOf = (partType: string) => partTypes.find(t => t.partType === partType)?.category ?? partType
+
+/** Parts matching every space-separated word in their label, description, impressions, tags, category or id. A leading # is optional. */
+export function searchParts<T extends Omit<PartDefinition, 'viewBox' | 'geometry'>>(parts: T[], query: string): T[] {
+  const words = query.normalize('NFKC').toLowerCase().split(/\s+/).map(w => w.replace(/^#/, '')).filter(Boolean)
+  if (!words.length) return parts
+  return parts.filter(p => {
+    const text = [p.label, p.desc, p.category, p.id, ...p.impressions, ...p.tags].join(' ').normalize('NFKC').toLowerCase()
+    return words.every(w => text.includes(w))
+  })
+}
+
 const find = (nodes: VectorNode[], key: string): string | undefined => {
   for (const n of nodes) { const v = n.attributes[key] ?? find(n.children, key); if (v !== undefined) return v }
 }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { identity } from '@/core/character'
 import type { LayerColor } from '@/core/character'
 import { slotSpec } from '@/core/template'
-import { readEyePoints } from '@/core/shape'
+import { readPoints } from '@/core/shape'
 import { catalogParts, lookupFor, useCreator } from '@/store/creator'
 import { railLabel } from './CategoryRail'
 
@@ -59,7 +59,7 @@ export function ParamsPanel() {
     if (v === undefined) delete color[key]
     update(l.id, { color: Object.keys(color).length ? color : undefined })
   }
-  const shape = lookupFor(character)(l.partId), reshapable = l.slot === 'eye' && !locked && !!shape && !!readEyePoints(shape.geometry)
+  const shape = lookupFor(character)(l.partId), reshapable = !locked && !!shape && !!readPoints(shape.geometry)
   const free = l.slot === 'free', frees = character.layers.filter(x => x.slot === 'free')
 
   return (

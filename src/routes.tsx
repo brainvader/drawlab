@@ -1,12 +1,9 @@
 import type { RouteObject } from 'react-router'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { CharaCreatorPage } from './pages/CharaCreatorPage'
+import { CatalogPage } from './pages/CatalogPage'
 import { ShapeEditorPage } from './pages/ShapeEditorPage'
 
-// Placeholder screen, replaced by its ContextMap component as the migration plan reaches it.
-function CatalogPage() {
-  return <h1>パーツ図鑑</h1>
-}
 
 export const routes: RouteObject[] = [
   { path: '/', element: <ProjectsPage /> },

@@ -9,9 +9,28 @@ import type { Slot } from '@/core/template'
 
 export const catalogParts: PartDefinition[] = bundledParts(catalog as CatalogEntry[])
 const catalogById = new Map(catalogParts.map(p => [p.id, p]))
+// Parts registered in the app; the bundled ones come from the catalog file and cannot be edited or deleted.
+const userParts = new Set<string>()
+export const isUserPart = (id: string) => userParts.has(id)
+
+/** Adds or replaces a part registered in the app. */
 export function addCatalogPart(p: PartDefinition) {
-  if (catalogById.has(p.id)) return
-  catalogParts.push(p); catalogById.set(p.id, p)
+  const i = catalogParts.findIndex(x => x.id === p.id)
+  if (i >= 0 && !userParts.has(p.id)) return
+  if (i >= 0) catalogParts[i] = p
+  else catalogParts.push(p)
+  catalogById.set(p.id, p); userParts.add(p.id)
+}
+export function removeCatalogPart(id: string) {
+  if (!userParts.has(id)) return
+  catalogParts.splice(catalogParts.findIndex(p => p.id === id), 1)
+  catalogById.delete(id); userParts.delete(id)
+}
+
+/** Registered parts are numbered "<partType>-u0001" so they never collide with parts bundled in a later version. */
+export function nextPartId(partType: string) {
+  const prefix = `${partType}-u`, used = catalogParts.map(p => p.id.startsWith(prefix) ? Number(p.id.slice(prefix.length)) || 0 : 0)
+  return `${prefix}${String(Math.max(0, ...used) + 1).padStart(4, '0')}`
 }
 export const lookupFor = (c: Character): PartLookup => id => catalogById.get(id) ?? c.customParts.find(p => p.id === id)
 

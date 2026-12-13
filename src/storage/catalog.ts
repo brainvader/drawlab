@@ -40,4 +40,16 @@ export async function listUserParts(db: Sql): Promise<{ entry: CatalogEntry; svg
   return (await db.select<PartRow>('SELECT * FROM parts WHERE svg IS NOT NULL ORDER BY id')).map(r => ({ entry: toEntry(r), svg: r.svg! }))
 }
 
+/** Changes the catalog information of a registered part; its SVG stays as registered. */
+export async function updateUserPart(db: Sql, e: CatalogEntry): Promise<void> {
+  await db.execute(
+    'UPDATE parts SET label = ?, category = ?, part_type = ?, difficulty = ?, description = ?, impressions = ?, tags = ? WHERE id = ? AND svg IS NOT NULL',
+    [e.label, e.category, e.partType, e.difficulty, e.desc, JSON.stringify(e.impressions), JSON.stringify(e.tags), e.id],
+  )
+}
+
+export async function deleteUserPart(db: Sql, id: string): Promise<void> {
+  await db.execute('DELETE FROM parts WHERE id = ? AND svg IS NOT NULL', [id])
+}
+
 export const addUserPart = (db: Sql, entry: CatalogEntry, svg: string): Promise<void> => insertPart(db, entry, svg)

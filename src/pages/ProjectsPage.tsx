@@ -12,6 +12,7 @@ import { openDatabase } from '@/storage/db'
 import { deleteCharacter, listCharacters, loadCharacter } from '@/storage/characters'
 import type { CharacterSummary } from '@/storage/characters'
 import { lookupFor } from '@/store/creator'
+import { confirmDanger } from '@/lib/confirm'
 
 interface Card extends CharacterSummary { character: Character | null }
 
@@ -21,13 +22,6 @@ function Preview({ character }: { character: Character }) {
       {place(character, lookupFor(character)).map(p => <g key={p.key} transform={transformAttr(p.abs, p.part)}><Part part={p.part} scope={`preview-${p.key}`} /></g>)}
     </svg>
   )
-}
-
-async function confirmDelete(name: string) {
-  const text = `「${name}」を削除しますか？元に戻せません。`
-  if (!isTauri()) return window.confirm(text)
-  const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(text, { title: '削除の確認', kind: 'warning' })
 }
 
 export function ProjectsPage() {
@@ -48,7 +42,7 @@ export function ProjectsPage() {
   useEffect(() => { if (isTauri()) void refresh() }, [])
 
   const remove = async (c: Card) => {
-    if (!await confirmDelete(c.name)) return
+    if (!await confirmDanger(`「${c.name}」を削除しますか？元に戻せません。`, '削除の確認')) return
     await deleteCharacter(await openDatabase(), c.id)
     await refresh()
   }

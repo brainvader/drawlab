@@ -1,10 +1,24 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '../data/parts-catalog.json'
 import eye0001 from '../assets/parts/eye/eye-0001.svg?raw'
-import { definePart, bundledParts } from './part'
+import { definePart, bundledParts, searchParts } from './part'
 import type { CatalogEntry } from './part'
 
 const entries = catalog as CatalogEntry[]
+
+describe('パーツを検索する', () => {
+  const parts = entries
+  it('ラベル・説明・印象・タグ・部位名のどれかに含まれる語で探せ、#はあってもなくてもよい', () => {
+    expect(searchParts(parts, '猫目').map(p => p.id)).toEqual(['eye-0004'])
+    expect(searchParts(parts, '#たれ目').map(p => p.id)).toEqual(['eye-0002'])
+    expect(searchParts(parts, 'やさしい').map(p => p.id)).toEqual(['eye-0001', 'eye-0002', 'eyebrow-0001', 'outline-0001'])
+    expect(searchParts(parts, '輪郭').map(p => p.id)).toEqual(['outline-0001'])
+  })
+  it('空白で区切った語はすべて含むものだけが残り、空なら全件', () => {
+    expect(searchParts(parts, 'クール　目').map(p => p.id)).toEqual(['eye-0003', 'eye-0004'])
+    expect(searchParts(parts, '  ')).toHaveLength(parts.length)
+  })
+})
 
 describe('カタログのパーツを読み込む', () => {
   it('カタログの全エントリが、同梱SVGの形状つきで読み込まれる', () => {

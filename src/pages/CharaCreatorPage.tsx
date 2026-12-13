@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { Check, TriangleAlert, X } from 'lucide-react'
 import { CategoryRail } from '@/components/editor/CategoryRail'
@@ -14,11 +14,13 @@ import { exportPng, exportSvg } from '@/core/export'
 import { openDatabase } from '@/storage/db'
 import { persistCreator as persist } from '@/storage/persist'
 import { loadCharacter } from '@/storage/characters'
-import { lookupFor, useCreator } from '@/store/creator'
+import { faceTemplate } from '@/core/template'
+import { catalogParts, lookupFor, useCreator } from '@/store/creator'
 import { saveFile } from '@/lib/saveFile'
 
 export function CharaCreatorPage() {
   const { charaId } = useParams()
+  const [params, setParams] = useSearchParams()
   const [ready, setReady] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>(isTauri() ? 'saved' : 'memory')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -39,6 +41,16 @@ export function CharaCreatorPage() {
     })()
     return () => { cancelled = true }
   }, [charaId])
+
+  // Opened from the parts library with ?use=<partId>: put that part in the first slot that takes it.
+  const use = params.get('use')
+  useEffect(() => {
+    if (!ready || !use) return
+    const s = useCreator.getState(), part = catalogParts.find(p => p.id === use), slot = part && faceTemplate.slots.find(x => x.accepts.includes(part.partType))
+    if (slot) { s.choosePart(slot.slot, part.id); s.setActiveSlot(slot.slot) }
+    else if (part) s.addFree(part.id)
+    setParams({}, { replace: true })
+  }, [ready, use]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Autosave: every change is written to SQLite shortly after editing pauses, and flushed when leaving the screen.
   useEffect(() => {
