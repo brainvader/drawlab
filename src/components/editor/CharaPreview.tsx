@@ -4,7 +4,7 @@ import { Grid2x2, Hand, LayoutTemplate, Maximize, Minus, MousePointer2, Plus, Re
 import { Button } from '@/components/ui/button'
 import { Part } from '@/components/Vector'
 import { useCreator, lookupFor } from '@/store/creator'
-import { faceTemplate } from '@/core/template'
+import { faceTemplate, slotSpec } from '@/core/template'
 import { fromAbsolute, mirrorAbsolute, place, transformAttr } from '@/core/render'
 import type { Absolute, Placed } from '@/core/render'
 import type { Transform } from '@/core/character'
@@ -14,6 +14,8 @@ type Operation =
   | { mode: 'pan'; x: number; y: number; pan: { x: number; y: number } }
 
 const { width: W, height: H } = faceTemplate
+// Screen pixels within which a dragged part's center jumps onto the vertical center line.
+const snapDistance = 6
 const center = (a: Absolute, p: Placed) => ({ x: a.x + p.part.viewBox[2] * a.scaleX / 2, y: a.y + p.part.viewBox[3] * a.scaleY / 2 })
 
 export function CharaPreview() {
@@ -22,6 +24,7 @@ export function CharaPreview() {
   const svg = useRef<SVGSVGElement>(null), world = useRef<SVGGElement>(null), host = useRef<HTMLDivElement>(null), op = useRef<Operation | null>(null)
   const [size, setSize] = useState({ w: 800, h: 700 }), [zoom, setZoom] = useState(.9), [pan, setPan] = useState({ x: 0, y: 0 })
   const [hand, setHand] = useState(false), [space, setSpace] = useState(false), [grid, setGrid] = useState(false), [guide, setGuide] = useState(true)
+  const [snapped, setSnapped] = useState(false)
 
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
@@ -67,7 +70,16 @@ export function CharaPreview() {
     if (!o) return
     if (o.mode === 'pan') { setPan({ x: o.pan.x + e.clientX - o.x, y: o.pan.y + e.clientY - o.y }); return }
     const q = point(e.clientX, e.clientY), { placed: p, t0, left0 } = o, sign = p.mirror ? -1 : 1, id = p.layer.id
-    if (o.mode === 'move') { transform(id, { x: t0.x + sign * (q.x - o.start.x), y: t0.y + q.y - o.start.y }, 'drag'); return }
+    if (o.mode === 'move') {
+      let x = t0.x + sign * (q.x - o.start.x)
+      // Paired parts are mirrored about the center already; Alt drags without snapping.
+      const single = p.layer.slot === 'free' || !slotSpec(p.layer.slot).pair, offset = W / 2 - (center(left0, p).x + x - t0.x)
+      const snap = single && !e.altKey && Math.abs(offset) < snapDistance / zoom
+      if (snap) x += offset
+      setSnapped(snap)
+      transform(id, { x, y: t0.y + q.y - o.start.y }, 'drag')
+      return
+    }
     const c = center(p.abs, p)
     if (o.mode === 'rotate') {
       const delta = (Math.atan2(q.y - c.y, q.x - c.x) - Math.atan2(o.start.y - c.y, o.start.x - c.x)) * 180 / Math.PI
@@ -81,7 +93,7 @@ export function CharaPreview() {
     const next = fromAbsolute(p.layer, p.part, { x: lc.x - p.part.viewBox[2] * sx / 2, y: lc.y - p.part.viewBox[3] * sy / 2, scaleX: sx, scaleY: sy, rotation: left0.rotation })
     transform(id, { x: next.x, y: next.y, scaleX: next.scaleX, scaleY: next.scaleY }, 'drag')
   }
-  const end = () => { op.current = null }
+  const end = () => { op.current = null; setSnapped(false) }
 
   return (
     <div ref={host} className="relative min-h-0 min-w-0 overflow-hidden bg-muted/40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
@@ -102,6 +114,11 @@ export function CharaPreview() {
               <Part part={p.part} scope={p.key} /><rect width={p.part.viewBox[2]} height={p.part.viewBox[3]} fill="transparent" />
             </g>
           ))}
+          {/* Canvas center lines, above the parts so a filled outline does not hide them. */}
+          {(guide || snapped) && <g pointerEvents="none" stroke="#8b5cf6" strokeDasharray="6 4" opacity={.6}>
+            <line x1={W / 2} x2={W / 2} y1={0} y2={H} vectorEffect="non-scaling-stroke" {...snapped && { stroke: '#6d28d9', strokeWidth: 2, strokeDasharray: 'none', opacity: 1 / .6 }} />
+            {guide && <line x1={0} x2={W} y1={H / 2} y2={H / 2} vectorEffect="non-scaling-stroke" />}
+          </g>}
           {placed.filter(p => p.layer.id === selected).map(p => {
             const [, , w, h] = p.part.viewBox, rx = 4 / (zoom * p.abs.scaleX), ry = 4 / (zoom * p.abs.scaleY), stroke = p.layer.locked ? '#a1a1aa' : '#8b5cf6'
             return <g key={`sel-${p.key}`} transform={transformAttr(p.abs, p.part)}>
@@ -127,7 +144,7 @@ export function CharaPreview() {
         <Button variant="ghost" size="icon-sm" aria-label="ズームイン" onClick={() => setZoom(z => Math.min(4, z + .1))}><Plus /></Button>
         <Button variant="ghost" size="icon-sm" title="画面に合わせる" aria-label="画面に合わせる" onClick={fitView}><Maximize /></Button>
         <span className="mx-1 h-4 w-px bg-border" />
-        <Button variant={guide ? 'secondary' : 'ghost'} size="icon-sm" title="部位の枠を表示" aria-label="部位の枠を表示" aria-pressed={guide} onClick={() => setGuide(v => !v)}><LayoutTemplate /></Button>
+        <Button variant={guide ? 'secondary' : 'ghost'} size="icon-sm" title="部位の枠と中心線を表示" aria-label="部位の枠を表示" aria-pressed={guide} onClick={() => setGuide(v => !v)}><LayoutTemplate /></Button>
         <Button variant={grid ? 'secondary' : 'ghost'} size="icon-sm" title="グリッド" aria-label="グリッド" aria-pressed={grid} onClick={() => setGrid(v => !v)}><Grid2x2 /></Button>
       </div>
     </div>
