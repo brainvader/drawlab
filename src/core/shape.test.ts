@@ -1,0 +1,68 @@
+import { describe, it, expect } from 'vitest'
+import eye0001 from '../assets/parts/eye/eye-0001.svg?raw'
+import eye0003 from '../assets/parts/eye/eye-0003.svg?raw'
+import { emptyCharacter, setSlotPart } from './character'
+import { partSvg } from './export'
+import { importSvg } from './import'
+import type { VectorNode } from './import'
+import { mapPath } from './path'
+import { place } from './render'
+import { applyShape, openness, readEyePoints, setOpenness, emptyShape } from './shape'
+
+const eye = importSvg(eye0001), base = readEyePoints(eye.geometry)!
+const walk = (nodes: VectorNode[]): VectorNode[] => nodes.flatMap(n => [n, ...walk(n.children)])
+const role = (nodes: VectorNode[], r: string) => walk(nodes).find(n => n.attributes['data-role'] === r)!.attributes
+
+describe('パスの座標を動かす', () => {
+  const shift = (d: string) => mapPath(d, ([x, y]) => [x + 1, y + 2])
+  it('相対・省略形の命令も絶対座標にして動かす', () => {
+    expect(shift('m10 10 5 5h5v-5z')).toBe('M11,12 L16,17 L21,17 L21,12 Z')
+    expect(shift('M0 0C0 5 5 10 10 10S20 5 20 0')).toBe('M1,2 C1,7 6,12 11,12 C16,12 21,7 21,2')
+    expect(shift('M0 0Q5 5 10 0T20 0')).toBe('M1,2 Q6,7 11,2 Q16,-3 21,2')
+  })
+  it('円弧は正しい側を通り、区切りのないフラグも読める', () => {
+    expect(mapPath('M0 0A10 10 0 0110 10', p => p)).toBe('M0,0 C5.523,0 10,4.477 10,10')
+  })
+})
+
+describe('目の制御点を動かして形を変える', () => {
+  it('目尻を動かすと、同じ制御点を持つ部品すべてが更新され、目頭は動かない', () => {
+    const g = applyShape(eye.geometry, { points: { 'outer-canthus': [2, -8] } })
+    expect(role(g, 'upper-lid').d).toBe('M20,50 Q50,25 82,42')
+    expect(role(g, 'lower-lid').d).toBe('M20,50 Q50,72 82,42')
+    for (const r of ['white-eye', 'upper-lid', 'lower-lid']) expect(role(g, r)).toMatchObject({ 'data-point-inner-canthus': '20,50', 'data-point-outer-canthus': '82,42' })
+    expect(role(g, 'white-eye').d).toMatch(/^M20,50 .*82,42/)
+  })
+
+  it('瞳孔中心を動かすと虹彩・瞳孔・ハイライトだけがついてくる', () => {
+    const g = applyShape(eye.geometry, { points: { 'pupil-center': [5, 1] }, iris: 1.5 })
+    expect(role(g, 'iris')).toMatchObject({ cx: '55', cy: '51', r: '21' })
+    expect(role(g, 'pupil')).toMatchObject({ cx: '55', cy: '51', r: '8' })
+    expect(walk(g).find(n => n.attributes.r === '3.5')!.attributes).toMatchObject({ cx: '62', cy: '45' })
+    expect(role(g, 'upper-lid').d).toBe('M20,50 Q50,25 80,50')
+  })
+
+  it('目の開閉は0.5が元の形、0で上まぶたが下まぶたに重なる', () => {
+    expect(openness(base, emptyShape())).toBe(.5)
+    const closed = setOpenness(base, emptyShape(), 0, eye.viewBox)
+    expect(openness(base, closed)).toBe(0)
+    expect(role(applyShape(eye.geometry, closed), 'upper-lid').d).toBe('M20,50 Q50,72 80,50')
+  })
+
+  it('変形した形をSVGにして読み直しても同じ形で、もう一度変形できる', () => {
+    const g = applyShape(eye.geometry, { points: { 'upper-apex': [0, 10] } })
+    const again = importSvg(partSvg({ viewBox: eye.viewBox, geometry: g })).geometry
+    expect(role(again, 'iris')['clip-path']).toBe('url(#eye-opening)')
+    expect(readEyePoints(again)!['upper-apex']).toEqual([50, 35])
+    const twice = applyShape(again, { points: { 'upper-apex': [0, 5] } })
+    expect(role(twice, 'upper-lid').d).toBe('M20,50 Q50,40 80,50')
+    expect(walk(twice).filter(n => n.attributes.id === 'eye-opening')).toHaveLength(1)
+  })
+})
+
+describe('目の向きを顔に合わせる', () => {
+  it('目頭が左にある目は、画面左では反転して目頭が鼻側に来る', () => {
+    const [left, right] = place(setSlotPart(emptyCharacter(), 'eye', 'e'), () => importSvg(eye0003))
+    expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])
+  })
+})

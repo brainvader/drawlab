@@ -7,7 +7,7 @@
         <!-- ============================================================
             STACK
             runtime:  Tauri 2
-            frontend: React 18 + TypeScript
+            frontend: React 19 + TypeScript
             router:   TanStack Router
             state:    Zustand
             ui:       shadcn/ui
@@ -21,14 +21,34 @@
     ============================================================ -->
         <script id="global-store" type="application/json">
       {
-        "currentRoute": "parts-zukan",
-        "dbReady": false
+        "currentRoute": "projects",
+        "dbReady": false,
+        "faceGrid": {
+          "canvasWidth": 320,
+          "canvasHeight": 380,
+          "anchors": {
+            "eye":     { "x": 160, "y": 148 },
+            "eyebrow": { "x": 160, "y": 118 },
+            "nose":    { "x": 160, "y": 196 },
+            "mouth":   { "x": 160, "y": 252 },
+            "outline": { "x": 160, "y": 190 },
+            "hair":    { "x": 160, "y":  60 }
+          }
+        }
       }
     </script>
 
         <!-- sidebar のローカル状態 -->
         <script data-context="sidebar" class="local-state" type="application/json">
-      { "activeNav": "parts-zukan" }
+      { "activeNav": "projects" }
+    </script>
+
+        <!-- projects のローカル状態 -->
+        <script data-context="projects" class="local-state" type="application/json">
+      {
+        "projects": [],
+        "selectedProjectId": null
+      }
     </script>
 
         <!-- parts-zukan のローカル状態 -->
@@ -64,9 +84,59 @@
     </script>
 
         <!-- chara-creator のローカル状態 -->
+        <!--
+          layers: パーツをSVGレイヤーとして重ねる順序付きリスト。
+          描画順は配列インデックス昇順（0番が最背面）。
+          transform はキャンバス座標系における平行移動・スケール・回転。
+          color は currentColor で null のとき元のSVG色をそのまま使う。
+        -->
         <script data-context="chara-creator" class="local-state" type="application/json">
       {
-        "selections": [],
+        "layers": [
+          {
+            "category": "outline",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "skin": null, "line": null }
+          },
+          {
+            "category": "hair_back",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          },
+          {
+            "category": "eye",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "iris": null, "line": null }
+          },
+          {
+            "category": "eyebrow",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          },
+          {
+            "category": "nose",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "line": null }
+          },
+          {
+            "category": "mouth",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "line": null, "fill": null }
+          },
+          {
+            "category": "hair_front",
+            "partId": null,
+            "transform": { "x": 0, "y": 0, "scale": 1.0, "rotation": 0 },
+            "color": { "fill": null }
+          }
+        ],
+        "activeCategory": "eye",
         "activeView": "front",
         "savedCharaId": null
       }
@@ -85,6 +155,12 @@
           "tags": []
         },
         "imagePath": null,
+        "normalizedViewBox": "0 0 100 100",
+        "anchorPoints": {
+          "comment": "パーツ固有の接続点。顔グリッドの anchor にスナップするために使う。",
+          "primary": null,
+          "secondary": null
+        },
         "errors": {}
       }
     </script>
@@ -141,6 +217,165 @@
                 flex: 1;
                 display: flex;
                 overflow: hidden;
+            }
+
+            /* ── Projects ── */
+            #projects {
+                flex: 1;
+                overflow-y: auto;
+                padding: 32px 40px;
+            }
+
+            .projects-section-title {
+                font-size: 18px;
+                font-weight: 300;
+                letter-spacing: 0.05em;
+                margin-bottom: 20px;
+            }
+
+            .projects-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+                gap: 16px;
+                margin-bottom: 40px;
+            }
+
+            .project-card {
+                background: rgba(255, 255, 255, 0.03);
+                border: 1px solid rgba(255, 255, 255, 0.07);
+                border-radius: 12px;
+                overflow: hidden;
+                cursor: pointer;
+                transition: border-color 0.15s;
+            }
+
+            .project-card:hover {
+                border-color: rgba(201, 169, 110, 0.3);
+            }
+
+            .project-card-thumb {
+                background: #1A1A2E;
+                height: 140px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 28px;
+            }
+
+            .project-card-new {
+                background: rgba(255, 255, 255, 0.02);
+                border: 1px dashed rgba(255, 255, 255, 0.15);
+                color: rgba(255, 255, 255, 0.3);
+            }
+
+            .project-card-info {
+                padding: 8px 10px;
+                font-size: 11px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+
+            /* ── Chara Creator (VRoid layout) ── */
+            #chara-creator {
+                display: flex;
+                flex: 1;
+                overflow: hidden;
+            }
+
+            /* 左カラム: カテゴリアイコン縦列 */
+            #chara-category-rail {
+                width: 52px;
+                background: #1A1A2E;
+                border-right: 1px solid rgba(255, 255, 255, 0.06);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 12px 0;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+
+            .chara-cat-icon {
+                width: 40px;
+                height: 40px;
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+                cursor: pointer;
+                color: rgba(255, 255, 255, 0.4);
+                background: transparent;
+            }
+
+            .chara-cat-icon.active {
+                background: rgba(201, 169, 110, 0.15);
+                color: #C9A96E;
+            }
+
+            /* 左カラム: パーツサムネイル縦スクロール */
+            #chara-parts-scroll {
+                width: 200px;
+                background: #13121A;
+                border-right: 1px solid rgba(255, 255, 255, 0.06);
+                overflow-y: auto;
+                flex-shrink: 0;
+                padding: 8px;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .chara-thumb-card {
+                border-radius: 8px;
+                overflow: hidden;
+                cursor: pointer;
+                border: 2px solid transparent;
+                background: rgba(255, 255, 255, 0.02);
+            }
+
+            .chara-thumb-card.selected {
+                border-color: #C9A96E;
+            }
+
+            .chara-thumb-img {
+                background: #FAFAF8;
+                height: 100px;
+            }
+
+            .chara-thumb-label {
+                padding: 4px 8px;
+                font-size: 10px;
+                color: rgba(255, 255, 255, 0.6);
+            }
+
+            /* 中央: プレビュー */
+            #chara-preview-area {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 16px;
+                background: #0F0E14;
+            }
+
+            #chara-canvas {
+                width: 320px;
+                height: 380px;
+                background: #FAFAF8;
+                border-radius: 16px;
+            }
+
+            /* 右カラム: パラメータスライダー */
+            #chara-params-panel {
+                width: 240px;
+                background: rgba(255, 255, 255, 0.015);
+                border-left: 1px solid rgba(255, 255, 255, 0.06);
+                padding: 16px;
+                overflow-y: auto;
+                flex-shrink: 0;
             }
 
             /* ── Parts Zukan ── */
@@ -310,45 +545,7 @@
                 margin-bottom: 4px;
             }
 
-            /* ── Chara Creator ── */
-            #chara-creator {
-                display: flex;
-                flex: 1;
-                overflow: hidden;
-            }
 
-            #chara-parts-panel {
-                width: 260px;
-                background: #1A1A2E;
-                border-right: 1px solid rgba(255, 255, 255, 0.06);
-                display: flex;
-                flex-direction: column;
-                flex-shrink: 0;
-            }
-
-            #chara-preview-area {
-                flex: 1;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 16px;
-            }
-
-            #chara-canvas {
-                width: 320px;
-                height: 380px;
-                background: #FAFAF8;
-                border-radius: 16px;
-            }
-
-            #chara-info {
-                width: 180px;
-                background: rgba(255, 255, 255, 0.02);
-                border-left: 1px solid rgba(255, 255, 255, 0.06);
-                padding: 16px;
-                flex-shrink: 0;
-            }
 
             /* ── Common ── */
             .section-label {
@@ -375,13 +572,15 @@
         <!-- ============================================================
          src/components/Sidebar.tsx
          describe: ナビゲーションを切り替える
+           [ ] ホームアイコンをクリックすると projects に遷移する
            [ ] 図鑑アイコンをクリックすると parts-zukan に遷移する
            [ ] エディターアイコンをクリックすると shape-editor に遷移する
            [ ] キャラクリアイコンをクリックすると chara-creator に遷移する
            [ ] アクティブなルートのアイコンがハイライトされる
     ============================================================ -->
         <nav id="sidebar">
-            <div class="nav-icon active" title="パーツ図鑑">📖</div>
+            <div class="nav-icon active" title="プロジェクト">🏠</div>
+            <div class="nav-icon" title="パーツ図鑑">📖</div>
             <div class="nav-icon" title="シェイプエディター">✏️</div>
             <div class="nav-icon" title="キャラクリエイター">🎨</div>
         </nav>
@@ -389,13 +588,69 @@
         <div id="main">
 
             <!-- ══════════════════════════════════════════════════════════
+           ROUTE: /projects
+           プロジェクト一覧（起動時の初期画面）
+      ══════════════════════════════════════════════════════════ -->
+
+            <!-- ============================================================
+             src/components/ProjectsHome.tsx
+             describe: キャラクタープロジェクトを一覧表示・新規作成する
+               [ ] 「最近のプロジェクト」セクションに直近のキャラクターカードが並ぶ
+               [ ] 新規作成カードをクリックすると新しいプロジェクトを作成して chara-creator に遷移する
+               [ ] 既存プロジェクトカードをクリックすると chara-creator にそのデータを読み込んで遷移する
+               [ ] カードのメニュー（…）から名前変更・複製・削除ができる
+               [ ] 右上の「新規」ボタンでも新規作成できる
+        ============================================================ -->
+            <div id="projects">
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px">
+                    <span class="projects-section-title">最近のプロジェクト</span>
+                    <div style="display:flex;gap:8px">
+                        <button class="btn">新規</button>
+                        <button class="btn">開く</button>
+                    </div>
+                </div>
+
+                <div class="projects-grid">
+                    <!-- 新規作成カード -->
+                    <div class="project-card project-card-new">
+                        <div class="project-card-thumb">＋</div>
+                        <div class="project-card-info">新規作成</div>
+                    </div>
+                    <!-- 既存プロジェクトカード × 4 -->
+                    <div class="project-card">
+                        <div class="project-card-thumb">🎨</div>
+                        <div class="project-card-info"><span>sachi</span><span
+                                style="color:rgba(255,255,255,0.3)">···</span></div>
+                    </div>
+                    <div class="project-card">
+                        <div class="project-card-thumb">🎨</div>
+                        <div class="project-card-info"><span>qanda</span><span
+                                style="color:rgba(255,255,255,0.3)">···</span></div>
+                    </div>
+                    <div class="project-card">
+                        <div class="project-card-thumb">🎨</div>
+                        <div class="project-card-info"><span>base</span><span
+                                style="color:rgba(255,255,255,0.3)">···</span></div>
+                    </div>
+                    <div class="project-card">
+                        <div class="project-card-thumb">🎨</div>
+                        <div class="project-card-info"><span>ake</span><span
+                                style="color:rgba(255,255,255,0.3)">···</span></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════════
            ROUTE: /parts-zukan
            パーツ図鑑
       ══════════════════════════════════════════════════════════ -->
-            <div id="parts-zukan">
+            <div id="parts-zukan" style="display:none">
 
                 <div id="parts-list">
 
+                    <!-- 関連: 開発時のパーツ作成・調整(データ作成)は docs/agent-workflow.md のエージェントワークフローで先行実施している。本UIの実装状況とは独立 -->
                     <!-- ============================================================
                src/components/PartsSearch.tsx
                describe: パーツを自然言語で検索する
@@ -462,6 +717,7 @@
                [ ] 「練習する」ボタンでガイド線トレース練習モードに入る
                [ ] 「シェイプエディターで編集」ボタンで shape-editor に遷移する
                [ ] 「削除」ボタンでパーツを削除する（確認ダイアログあり）
+               [ ] 「キャラクリエイターで使う」ボタンで chara-creator の該当カテゴリレイヤーに partId をセットする
                [ ] パーツ未選択時はプレースホルダーが表示される
         ============================================================ -->
                 <div id="parts-detail">
@@ -542,6 +798,7 @@
                     </div>
                 </div>
 
+                <!-- 関連: 開発時のパーツ作成・調整(データ作成)は docs/agent-workflow.md のエージェントワークフローで先行実施している。本UIの実装状況とは独立 -->
                 <!-- ============================================================
              src/components/ShapeLLMPanel.tsx
              describe: AIに自然言語でシェイプを指示する
@@ -568,84 +825,152 @@
             <!-- ══════════════════════════════════════════════════════════
            ROUTE: /chara-creator
            キャラクリエイター（非表示 - ルーティングで切り替え）
+           レイアウト: カテゴリレール | パーツリスト | プレビュー | パラメータ
       ══════════════════════════════════════════════════════════ -->
             <div id="chara-creator" style="display:none">
 
                 <!-- ============================================================
-             src/components/CharaPartsPanel.tsx
-             describe: パーツを選択してキャラクターをカスタマイズする
-               [ ] カテゴリタブで編集対象パーツを切り替えられる
-               [ ] 各カテゴリのパーツサムネイルが表示される
-               [ ] サムネイルをクリックするとそのパーツが選択されプレビューに反映される
-               [ ] 選択中パーツはハイライトされる
-               [ ] 髪色スウォッチで髪色を変更できる
-               [ ] 肌色を4種類から選択できる
+             src/components/CharaCategoryRail.tsx
+             describe: 編集対象カテゴリをアイコンで切り替える縦レール
+               [ ] アイコンをクリックすると activeCategory が切り替わる
+               [ ] activeCategory のアイコンがハイライトされる
+               [ ] カテゴリは 顔・目・眉・鼻・口・髪 の順で並ぶ
         ============================================================ -->
-                <div id="chara-parts-panel">
-                    <div style="padding:12px;border-bottom:1px solid rgba(255,255,255,0.06)">
-                        <div style="display:flex;gap:6px;flex-wrap:wrap">
-                            <button class="btn" style="font-size:10px">輪郭</button>
-                            <button class="btn" style="font-size:10px">目</button>
-                            <button class="btn" style="font-size:10px">眉</button>
-                            <button class="btn" style="font-size:10px">鼻</button>
-                            <button class="btn" style="font-size:10px">口</button>
-                            <button class="btn" style="font-size:10px">髪</button>
-                            <button class="btn" style="font-size:10px">肌</button>
-                        </div>
+                <div id="chara-category-rail">
+                    <div class="chara-cat-icon active" title="顔セット">🎭</div>
+                    <div class="chara-cat-icon" title="目">👁</div>
+                    <div class="chara-cat-icon" title="眉">〜</div>
+                    <div class="chara-cat-icon" title="鼻">△</div>
+                    <div class="chara-cat-icon" title="口">👄</div>
+                    <div class="chara-cat-icon" title="髪">💇</div>
+                    <div class="chara-cat-icon" title="輪郭">⬭</div>
+                </div>
+
+                <!-- ============================================================
+             src/components/CharaPartsList.tsx
+             describe: アクティブカテゴリのパーツサムネイルを縦スクロールで表示する
+               [ ] activeCategory に対応するパーツ一覧を縦 1 列で表示する
+               [ ] 選択中のカードは金枠でハイライトされる
+               [ ] カードをクリックすると layers[activeCategory].partId が更新されプレビューに即反映される
+               [ ] パーツが 0 件のときは「パーツがありません」と表示される
+        ============================================================ -->
+                <div id="chara-parts-scroll">
+                    <div class="chara-thumb-card selected">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット A</div>
                     </div>
-                    <div style="flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                        <div class="part-card">
-                            <div class="part-card-thumb"></div>
-                            <div class="part-card-info">たれ目</div>
-                        </div>
-                        <div class="part-card">
-                            <div class="part-card-thumb"></div>
-                            <div class="part-card-info">つり目</div>
-                        </div>
+                    <div class="chara-thumb-card">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット B</div>
+                    </div>
+                    <div class="chara-thumb-card">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット C</div>
+                    </div>
+                    <div class="chara-thumb-card">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット D</div>
+                    </div>
+                    <div class="chara-thumb-card">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット E</div>
+                    </div>
+                    <div class="chara-thumb-card">
+                        <div class="chara-thumb-img"></div>
+                        <div class="chara-thumb-label">顔セット F</div>
                     </div>
                 </div>
 
                 <!-- ============================================================
              src/components/CharaPreview.tsx
              describe: キャラクターのプレビューを確認する
-               [ ] 選択済みパーツがSVGレイヤーで重なって表示される
-               [ ] 正面・横・後ろの三面図を切り替えられる
+               [ ] faceGrid の anchors を基準座標として各レイヤーを配置する
+               [ ] layers 配列の順番で SVG <g> を積み重ねて描画する
+               [ ] 各レイヤーの transform（x/y/scale/rotation）を <g transform="..."> に反映する
+               [ ] partId が null のレイヤーはスキップして描画しない
+               [ ] activeCategory のレイヤーにはガイドラインのオーバーレイを表示する
                [ ] パーツを変更するとリアルタイムでプレビューが更新される
+               [ ] 上部のトップバーに「保存」「エクスポート」ボタンを配置する
         ============================================================ -->
                 <div id="chara-preview-area">
-                    <div style="display:flex;gap:8px">
-                        <button class="btn">正面</button>
-                        <button class="btn">横</button>
-                        <button class="btn">後ろ</button>
+                    <div style="display:flex;gap:8px;padding:8px">
+                        <button class="btn" style="font-size:10px">💾 保存</button>
+                        <button class="btn" style="font-size:10px">⬇ エクスポート</button>
                     </div>
                     <div id="chara-canvas"></div>
-                    <div style="display:flex;gap:8px">
-                        <button class="btn">💾 保存</button>
-                        <button class="btn">⬇ エクスポート</button>
-                    </div>
                 </div>
 
                 <!-- ============================================================
-             src/components/CharaInfo.tsx
-             describe: キャラクターの選択状態を確認する
-               [ ] 各カテゴリの選択中パーツ名が一覧表示される
-               [ ] 未選択のカテゴリは「未設定」と表示される
+             src/components/CharaParamsPanel.tsx
+             describe: アクティブカテゴリのパラメータをスライダーで調整する
+               [ ] activeCategory に応じてスライダー群が切り替わる
+               [ ] 「目」のとき: 横幅・縦幅・高さ・距離・回転・目頭の高さ・目頭の湾曲・目尻の高さ・
+                                 上まぶたをまっすぐに・下まぶたをまっすぐに・上まぶたを下げる・
+                                 下まぶたを上げる・ジト目 の各スライダーを表示する
+               [ ] 各スライダーの値変更は layers[activeCategory].transform または shape-editor params に反映される
+               [ ] スライダー右端に現在値の数値が表示される
+               [ ] セクション区切りでパラメータをグループ化する
         ============================================================ -->
-                <div id="chara-info">
-                    <div class="section-label">選択中</div>
-                    <div style="font-size:11px;display:flex;flex-direction:column;gap:6px">
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">輪郭</span><span>丸顔</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">目</span><span>たれ目</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">眉</span><span>アーチ眉</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">鼻</span><span>シンプル</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">口</span><span>スマイル</span></div>
-                        <div style="display:flex;justify-content:space-between"><span
-                                style="color:rgba(255,255,255,0.4)">髪</span><span>ショート</span></div>
+                <div id="chara-params-panel">
+                    <div class="section-label" style="margin-bottom:14px">パラメータ</div>
+
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目の横幅</span><span>0.300</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目の縦幅</span><span>0.200</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目の高さ</span><span>-0.100</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目の距離</span><span>-0.300</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目全体を回転</span><span>-0.350</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+
+                    <div style="border-top:1px solid rgba(255,255,255,0.06);margin:10px 0 10px"></div>
+
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目頭の高さ</span><span>-0.200</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目頭の湾曲を抑える</span><span>0.000</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>目尻の高さ</span><span>0.000</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+
+                    <div style="border-top:1px solid rgba(255,255,255,0.06);margin:10px 0 10px"></div>
+
+                    <div class="slider-row">
+                        <div class="slider-label"><span>上まぶたをまっすぐに</span><span>0.350</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>下まぶたをまっすぐに</span><span>0.000</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>上まぶたを下げる</span><span>0.450</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>下まぶたを上げる</span><span>0.000</span></div>
+                        <input type="range" style="width:100%" />
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-label"><span>ジト目</span><span>0.000</span></div>
+                        <input type="range" style="width:100%" />
                     </div>
                 </div>
             </div>
@@ -658,6 +983,8 @@
            [ ] open=true のとき登録フォームが表示される
            [ ] 画像ファイルを選択するとサムネイルプレビューが表示される
            [ ] ラベル・カテゴリ・難易度・説明・印象・タグを入力できる
+           [ ] SVGをインポートしたとき viewBox を 0 0 100 100 に正規化して保存する
+           [ ] インポート後にアンカーポイント（primary/secondary）をキャンバス上でクリック指定できる
            [ ] 必須項目が未入力のとき送信ボタンが無効化される
            [ ] 送信するとDBにパーツが登録され図鑑に反映される
            [ ] キャンセルまたはESCキーでダイアログが閉じる

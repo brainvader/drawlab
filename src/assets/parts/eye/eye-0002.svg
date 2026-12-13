@@ -1,0 +1,20 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="eye" data-side="left">
+    <ellipse data-role="white-eye"
+      data-point-inner-canthus="20,50" data-point-outer-canthus="80,58"
+      data-point-upper-apex="50,25" data-point-lower-nadir="50,72"
+      data-point-pupil-center="50,50"
+      cx="50" cy="50" rx="30" ry="22" fill="white" />
+    <path data-role="lower-lid"
+      data-point-inner-canthus="20,50" data-point-outer-canthus="80,58"
+      data-point-lower-nadir="50,72"
+      d="M20,50 Q50,72 80,58" fill="none" stroke="#333" stroke-width="1.2" />
+    <circle data-role="iris" data-point-pupil-center="50,50" cx="50" cy="50" r="14" fill="#2C3E7A" />
+    <circle data-role="pupil" data-point-pupil-center="50,50" cx="50" cy="50" r="8" fill="#111" />
+    <g data-role="highlight"><circle cx="57" cy="44" r="3.5" fill="white" /></g>
+    <path data-role="upper-lid"
+      data-point-inner-canthus="20,50" data-point-outer-canthus="80,58"
+      data-point-upper-apex="50,25"
+      d="M20,50 Q50,25 80,58" fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round" />
+  </g>
+</svg>

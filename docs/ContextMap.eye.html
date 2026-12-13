@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8" />
+        <title>ContextMap: DrawLab — Eye Component</title>
+
+        <!-- ============================================================
+        このファイルについて
+        DrawLab における「目」コンポーネントの設計仕様。
+        目を構成するサブパーツの構造・役割・data-role・描画順・
+        コントロールポイントの定義を記述する。
+
+        関連ファイル:
+          ContextMap.html          — 全体構成・グローバルストア
+          ContextMap.editor.html   — 編集画面レイアウト
+
+        このスペックは将来の ShapeEditor UI と、開発時のエージェントワークフロー
+        (agent-workflow.md — Claude Code/Codex 等でのパーツ検索・シェイプ調整)
+        の両方から参照される正典である。
+    ============================================================ -->
+
+        <!-- ============================================================
+     目コンポーネントの設計思想
+
+     1. 白目（white-eye）が形の基準
+        上まぶた・下まぶたは白目の縁をなぞる「装飾線」として機能する。
+        パスが閉じていなくても白目が白さを保証するため、
+        目頭・目尻の離れているテイストでも破綻しない。
+
+     2. サブパーツはすべて独立したシェイプ
+        各サブパーツはパーツ図鑑に個別登録される。
+        AIは生成しない — アーティストが描いた SVG を登録する。
+
+     3. data-role で役割を宣言する
+        描画エンジンは data-role を参照してレイヤー合成・
+        パラメータ適用・コントロールポイント編集を行う。
+
+     4. コントロールポイントは data-point で名前を持つ
+        ShapeEditor はこの名前を参照して座標を読み書きする。
+        名前は英語で統一する。
+    ============================================================ -->
+
+        <!-- ============================================================
+     SVG 座標系の定義
+     すべてのサブパーツは 0 0 100 100 の正規化 viewBox で登録する。
+     合成時に faceGrid の anchor 座標にスケールして配置する。
+
+     目の基準点（正規化座標）:
+       inner-canthus  (目頭): x=20, y=50   鼻側の端点
+       outer-canthus  (目尻): x=80, y=50   耳側の端点
+       upper-apex     (上ライン頂点): x=50, y=25   上まぶたの最高点
+       lower-nadir    (下ライン底点): x=50, y=72   下まぶたの最低点
+       pupil-center   (瞳孔中心): x=50, y=50
+    ============================================================ -->
+
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+                background: #0F0E14;
+                color: #E8DCC8;
+                padding: 40px;
+                font-size: 12px;
+                line-height: 1.6;
+            }
+
+            h1 {
+                font-size: 18px;
+                font-weight: 300;
+                letter-spacing: 0.1em;
+                margin-bottom: 8px;
+                color: #C9A96E;
+            }
+
+            .subtitle {
+                font-size: 12px;
+                color: rgba(255, 255, 255, 0.35);
+                margin-bottom: 48px;
+            }
+
+            /* ── セクション ── */
+            .section {
+                margin-bottom: 56px;
+            }
+
+            .section-title {
+                font-size: 14px;
+                font-weight: 400;
+                letter-spacing: 0.08em;
+                color: #C9A96E;
+                border-bottom: 1px solid rgba(201, 169, 110, 0.2);
+                padding-bottom: 8px;
+                margin-bottom: 24px;
+            }
+
+            /* ── サブパーツカード ── */
+            .parts-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+                gap: 20px;
+            }
+
+            .part-card {
+                background: rgba(255, 255, 255, 0.03);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 12px;
+                overflow: hidden;
+            }
+
+            .part-card-header {
+                padding: 12px 16px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                display: flex;
+                align-items: baseline;
+                gap: 10px;
+            }
+
+            .part-name-ja {
+                font-size: 13px;
+                font-weight: 400;
+            }
+
+            .part-name-en {
+                font-size: 11px;
+                color: rgba(255, 255, 255, 0.35);
+                font-family: 'Courier New', monospace;
+            }
+
+            .part-card-body {
+                padding: 16px;
+            }
+
+            /* SVGプレビューエリア */
+            .svg-preview {
+                background: #FAFAF8;
+                border-radius: 8px;
+                height: 110px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: 14px;
+            }
+
+            .svg-preview svg {
+                width: 160px;
+                height: 80px;
+            }
+
+            /* プロパティリスト */
+            .prop-list {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .prop-row {
+                display: flex;
+                gap: 8px;
+                font-size: 11px;
+            }
+
+            .prop-key {
+                color: rgba(255, 255, 255, 0.35);
+                width: 96px;
+                flex-shrink: 0;
+            }
+
+            .prop-val {
+                color: rgba(255, 255, 255, 0.8);
+                font-family: 'Courier New', monospace;
+            }
+
+            .prop-val.tag {
+                background: rgba(201, 169, 110, 0.12);
+                border: 1px solid rgba(201, 169, 110, 0.2);
+                border-radius: 4px;
+                padding: 0 6px;
+                color: #C9A96E;
+                font-family: inherit;
+            }
+
+            /* 描画順ダイアグラム */
+            .layer-stack {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+            }
+
+            .layer-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 6px 10px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, 0.02);
+                border: 1px solid rgba(255, 255, 255, 0.05);
+                font-size: 11px;
+            }
+
+            .layer-index {
+                width: 20px;
+                text-align: right;
+                color: rgba(255, 255, 255, 0.2);
+                flex-shrink: 0;
+            }
+
+            .layer-role {
+                font-family: 'Courier New', monospace;
+                color: #4FC3F7;
+                width: 140px;
+                flex-shrink: 0;
+            }
+
+            .layer-desc {
+                color: rgba(255, 255, 255, 0.45);
+            }
+
+            /* コントロールポイント表 */
+            .cp-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11px;
+            }
+
+            .cp-table th {
+                text-align: left;
+                color: rgba(255, 255, 255, 0.3);
+                font-weight: 400;
+                padding: 4px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            }
+
+            .cp-table td {
+                padding: 5px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+                color: rgba(255, 255, 255, 0.75);
+            }
+
+            .cp-table td:first-child {
+                font-family: 'Courier New', monospace;
+                color: #4FC3F7;
+            }
+
+            /* パラメータ分類表 */
+            .param-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11px;
+            }
+
+            .param-table th {
+                text-align: left;
+                color: rgba(255, 255, 255, 0.3);
+                font-weight: 400;
+                padding: 4px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            }
+
+            .param-table td {
+                padding: 5px 8px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+                color: rgba(255, 255, 255, 0.75);
+                vertical-align: top;
+            }
+
+            .param-table td:first-child {
+                font-family: 'Courier New', monospace;
+                color: #C9A96E;
+                white-space: nowrap;
+            }
+
+            .badge {
+                display: inline-block;
+                padding: 1px 6px;
+                border-radius: 4px;
+                font-size: 10px;
+            }
+
+            .badge-transform {
+                background: rgba(79, 195, 247, 0.12);
+                border: 1px solid rgba(79, 195, 247, 0.25);
+                color: #4FC3F7;
+            }
+
+            .badge-shape {
+                background: rgba(201, 169, 110, 0.12);
+                border: 1px solid rgba(201, 169, 110, 0.25);
+                color: #C9A96E;
+            }
+
+            .badge-color {
+                background: rgba(129, 199, 132, 0.12);
+                border: 1px solid rgba(129, 199, 132, 0.25);
+                color: #81C784;
+            }
+
+            /* コメント注記 */
+            .note {
+                font-size: 11px;
+                color: rgba(255, 255, 255, 0.3);
+                margin-top: 8px;
+                padding-left: 8px;
+                border-left: 2px solid rgba(255, 255, 255, 0.08);
+            }
+        </style>
+    </head>
+    <body>
+
+        <h1>Eye Component</h1>
+        <p class="subtitle">目コンポーネントの構造・サブパーツ・コントロールポイント定義</p>
+
+        <!-- ══════════════════════════════════════════════════════════
+     1. 描画順（レイヤースタック）
+══════════════════════════════════════════════════════════ -->
+        <div class="section">
+            <div class="section-title">1. 描画順（レイヤースタック）</div>
+
+            <div class="layer-stack">
+                <div class="layer-row">
+                    <span class="layer-index">0</span>
+                    <span class="layer-role">white-eye</span>
+                    <span class="layer-desc">白目本体。形の基準。最背面に置く</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">1</span>
+                    <span class="layer-role">lower-lid</span>
+                    <span class="layer-desc">下まぶた線。白目の下縁をなぞる装飾線</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">2</span>
+                    <span class="layer-role">iris</span>
+                    <span class="layer-desc">虹彩。白目の上に重なる円/楕円</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">3</span>
+                    <span class="layer-role">pupil</span>
+                    <span class="layer-desc">瞳孔。虹彩の上に重なる円</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">4</span>
+                    <span class="layer-role">highlight</span>
+                    <span class="layer-desc">ハイライト。瞳孔の上に重なる白い点/形</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">5</span>
+                    <span class="layer-role">upper-lid</span>
+                    <span class="layer-desc">上まぶた線。虹彩・瞳孔に被さる最前面の線</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">6</span>
+                    <span class="layer-role">eyelash-upper</span>
+                    <span class="layer-desc">上まつ毛（任意）。upper-lid の上に重ねる</span>
+                </div>
+                <div class="layer-row">
+                    <span class="layer-index">7</span>
+                    <span class="layer-role">eyelash-lower</span>
+                    <span class="layer-desc">下まつ毛（任意）。lower-lid の下に重ねる</span>
+                </div>
+            </div>
+
+            <p class="note">
+                upper-lid を最前面に置くことで、目頭・目尻が白目からはみ出しても
+                まぶた線が白目を自然に覆い隠す。パスが閉じていなくても破綻しない。
+            </p>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════
+     2. サブパーツ詳細
+══════════════════════════════════════════════════════════ -->
+        <div class="section">
+            <div class="section-title">2. サブパーツ詳細</div>
+
+            <div class="parts-grid">
+
+                <!-- white-eye -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">白目</span>
+                        <span class="part-name-en">data-role="white-eye"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="25" rx="38" ry="18" fill="white" stroke="#ccc"
+                                    stroke-width="0.8" />
+                                <!-- コントロールポイント -->
+                                <circle cx="12" cy="25" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="88" cy="25" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="50" cy="7" r="2.5" fill="#C9A96E" opacity="0.8" />
+                                <circle cx="50" cy="43" r="2.5" fill="#C9A96E" opacity="0.8" />
+                                <circle cx="50" cy="25" r="2.5" fill="#81C784" opacity="0.8" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">ellipse または閉じた path</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">white（固定）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">役割</span>
+                                <span class="prop-val">形の基準・白目の保証</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">inner-canthus, outer-canthus,<br />upper-apex,
+                                    lower-nadir,<br />pupil-center</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- upper-lid -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">上まぶた</span>
+                        <span class="part-name-en">data-role="upper-lid"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <!-- 白目（参考表示） -->
+                                <ellipse cx="50" cy="28" rx="38" ry="16" fill="#f5f5f5" stroke="none" />
+                                <!-- 上まぶた線 -->
+                                <path d="M12,28 Q30,8 50,7 Q70,8 88,28" fill="none" stroke="#333" stroke-width="2.5"
+                                    stroke-linecap="round" />
+                                <circle cx="12" cy="28" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="88" cy="28" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="50" cy="7" r="2.5" fill="#C9A96E" opacity="0.8" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">開いた path（閉じない）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">none</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">線</span>
+                                <span class="prop-val">stroke（太さ・色はスタイル次第）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">inner-canthus, outer-canthus,<br />upper-apex</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">注記</span>
+                                <span class="prop-val">最前面に置くため白目からの<br />はみ出しを隠せる</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- lower-lid -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">下まぶた</span>
+                        <span class="part-name-en">data-role="lower-lid"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="22" rx="38" ry="16" fill="#f5f5f5" stroke="none" />
+                                <path d="M12,22 Q30,42 50,43 Q70,42 88,22" fill="none" stroke="#555" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                                <circle cx="12" cy="22" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="88" cy="22" r="2.5" fill="#4FC3F7" opacity="0.8" />
+                                <circle cx="50" cy="43" r="2.5" fill="#C9A96E" opacity="0.8" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">開いた path（閉じない）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">none</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">線</span>
+                                <span class="prop-val">stroke（upper-lid より細めが多い）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">inner-canthus, outer-canthus,<br />lower-nadir</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- iris -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">虹彩</span>
+                        <span class="part-name-en">data-role="iris"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="25" rx="38" ry="18" fill="white" stroke="#ddd"
+                                    stroke-width="0.5" />
+                                <circle cx="50" cy="25" r="14" fill="#4A7FC1" />
+                                <circle cx="50" cy="25" r="2.5" fill="#81C784" opacity="0.8" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">circle または楕円 path</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">color（layers[].color.iris で上書き可）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">pupil-center（中心位置）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">パラメータ</span>
+                                <span class="prop-val">irisRadius（半径）</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- pupil -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">瞳孔</span>
+                        <span class="part-name-en">data-role="pupil"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="25" rx="38" ry="18" fill="white" stroke="#ddd"
+                                    stroke-width="0.5" />
+                                <circle cx="50" cy="25" r="14" fill="#4A7FC1" />
+                                <circle cx="50" cy="25" r="7" fill="#1a1a1a" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">circle</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">ほぼ黒（固定）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">pupil-center（iris と共有）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">パラメータ</span>
+                                <span class="prop-val">pupilRadius（半径）</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- highlight -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">ハイライト</span>
+                        <span class="part-name-en">data-role="highlight"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="25" rx="38" ry="18" fill="white" stroke="#ddd"
+                                    stroke-width="0.5" />
+                                <circle cx="50" cy="25" r="14" fill="#4A7FC1" />
+                                <circle cx="50" cy="25" r="7" fill="#1a1a1a" />
+                                <!-- ハイライト複数可 -->
+                                <circle cx="57" cy="19" r="3.5" fill="white" opacity="0.9" />
+                                <circle cx="44" cy="30" r="1.8" fill="white" opacity="0.6" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">circle / 自由 path（複数可）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">塗り</span>
+                                <span class="prop-val">white（固定）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">なし（相対位置で固定）</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">注記</span>
+                                <span class="prop-val">テイストに強く依存するため<br />アーティストが自由に描く</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- eyelash-upper -->
+                <div class="part-card">
+                    <div class="part-card-header">
+                        <span class="part-name-ja">上まつ毛</span>
+                        <span class="part-name-en">data-role="eyelash-upper"</span>
+                    </div>
+                    <div class="part-card-body">
+                        <div class="svg-preview">
+                            <svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+                                <ellipse cx="50" cy="28" rx="38" ry="16" fill="#f5f5f5" stroke="none" />
+                                <path d="M12,28 Q30,8 50,7 Q70,8 88,28" fill="none" stroke="#222" stroke-width="3"
+                                    stroke-linecap="round" />
+                                <!-- まつ毛の線 -->
+                                <line x1="20" y1="17" x2="16" y2="9" stroke="#222" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                                <line x1="33" y1="11" x2="31" y2="3" stroke="#222" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                                <line x1="50" y1="7" x2="50" y2="0" stroke="#222" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                                <line x1="67" y1="11" x2="69" y2="3" stroke="#222" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                                <line x1="80" y1="17" x2="84" y2="9" stroke="#222" stroke-width="1.2"
+                                    stroke-linecap="round" />
+                            </svg>
+                        </div>
+                        <div class="prop-list">
+                            <div class="prop-row">
+                                <span class="prop-key">シェイプ</span>
+                                <span class="prop-val">upper-lid と同経路 + 毛の線群</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">任意</span>
+                                <span class="prop-val">テイストによっては省略</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">コントロール点</span>
+                                <span class="prop-val">upper-lid と共有</span>
+                            </div>
+                            <div class="prop-row">
+                                <span class="prop-key">注記</span>
+                                <span class="prop-val">upper-lid と同じコントロール点を<br />持つため連動して変形できる</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════
+     3. コントロールポイント定義
+══════════════════════════════════════════════════════════ -->
+        <div class="section">
+            <div class="section-title">3. コントロールポイント定義</div>
+
+            <table class="cp-table">
+                <thead>
+                    <tr>
+                        <th>data-point</th>
+                        <th>日本語名</th>
+                        <th>正規化座標（基準値）</th>
+                        <th>使用サブパーツ</th>
+                        <th>備考</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>inner-canthus</td>
+                        <td>目頭</td>
+                        <td>x=20, y=50</td>
+                        <td>white-eye, upper-lid, lower-lid, eyelash-upper</td>
+                        <td>鼻側の端点。左目では大きい x、右目では小さい x</td>
+                    </tr>
+                    <tr>
+                        <td>outer-canthus</td>
+                        <td>目尻</td>
+                        <td>x=80, y=50</td>
+                        <td>white-eye, upper-lid, lower-lid, eyelash-upper</td>
+                        <td>耳側の端点。たれ目・つり目はここの y で表現する</td>
+                    </tr>
+                    <tr>
+                        <td>upper-apex</td>
+                        <td>上ライン頂点</td>
+                        <td>x=50, y=25</td>
+                        <td>white-eye, upper-lid, eyelash-upper</td>
+                        <td>上まぶたの最高点。eyeOpenness でこの y を動かす</td>
+                    </tr>
+                    <tr>
+                        <td>lower-nadir</td>
+                        <td>下ライン底点</td>
+                        <td>x=50, y=72</td>
+                        <td>white-eye, lower-lid</td>
+                        <td>下まぶたの最低点</td>
+                    </tr>
+                    <tr>
+                        <td>pupil-center</td>
+                        <td>瞳孔中心</td>
+                        <td>x=50, y=50</td>
+                        <td>iris, pupil</td>
+                        <td>白目内の相対位置。視線方向を表現するためにずらせる</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p class="note" style="margin-top:12px">
+                目頭・目尻の y 座標を揃えることが「水平な目」の基準。<br />
+                outer-canthus.y &lt; inner-canthus.y → つり目 ／
+                outer-canthus.y &gt; inner-canthus.y → たれ目
+            </p>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════
+     4. パラメータ分類
+══════════════════════════════════════════════════════════ -->
+        <div class="section">
+            <div class="section-title">4. パラメータ分類</div>
+
+            <table class="param-table">
+                <thead>
+                    <tr>
+                        <th>パラメータ名</th>
+                        <th>種別</th>
+                        <th>操作対象</th>
+                        <th>説明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>position-x / y</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>layers[eye].transform.x/y</td>
+                        <td>目全体の位置。顔グリッドアンカーからのオフセット</td>
+                    </tr>
+                    <tr>
+                        <td>scale</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>layers[eye].transform.scale</td>
+                        <td>目全体のスケール。バウンディングボックス全体に適用</td>
+                    </tr>
+                    <tr>
+                        <td>rotation</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>layers[eye].transform.rotation</td>
+                        <td>目全体の回転。pupil-center を中心に回転</td>
+                    </tr>
+                    <tr>
+                        <td>eye-width</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>scaleX のみ</td>
+                        <td>横幅のみのスケール。inner/outer-canthus の x 距離</td>
+                    </tr>
+                    <tr>
+                        <td>eye-height</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>scaleY のみ</td>
+                        <td>縦幅のみのスケール。upper-apex〜lower-nadir の y 距離</td>
+                    </tr>
+                    <tr>
+                        <td>eye-gap</td>
+                        <td><span class="badge badge-transform">transform</span></td>
+                        <td>左右の x オフセット</td>
+                        <td>両目の間隔。左右それぞれ逆方向に同量オフセット</td>
+                    </tr>
+                    <tr>
+                        <td>eye-openness</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>upper-apex.y</td>
+                        <td>0.0=閉じる / 0.5=通常 / 1.0=見開く。上ライン頂点の y を動かす</td>
+                    </tr>
+                    <tr>
+                        <td>inner-canthus-y</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>inner-canthus.y</td>
+                        <td>目頭の高さ。下げると目頭が下がった印象になる</td>
+                    </tr>
+                    <tr>
+                        <td>outer-canthus-y</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>outer-canthus.y</td>
+                        <td>目尻の高さ。下げるとたれ目、上げるとつり目</td>
+                    </tr>
+                    <tr>
+                        <td>upper-curve</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>upper-lid のベジェ制御点</td>
+                        <td>上まぶた曲線の膨らみ。0=まっすぐ、1=大きく膨らむ</td>
+                    </tr>
+                    <tr>
+                        <td>lower-curve</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>lower-lid のベジェ制御点</td>
+                        <td>下まぶた曲線の膨らみ</td>
+                    </tr>
+                    <tr>
+                        <td>jito-eye</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>upper-apex.y + lower-nadir.y</td>
+                        <td>上を下げ・下を上げて目を細くする。ジト目表現</td>
+                    </tr>
+                    <tr>
+                        <td>pupil-offset-x / y</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>pupil-center.x/y</td>
+                        <td>視線方向。白目内での瞳孔位置をずらす</td>
+                    </tr>
+                    <tr>
+                        <td>iris-radius</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>iris の半径</td>
+                        <td>虹彩サイズ。大きいほど「ぱっちり目」の印象</td>
+                    </tr>
+                    <tr>
+                        <td>pupil-radius</td>
+                        <td><span class="badge badge-shape">shape</span></td>
+                        <td>pupil の半径</td>
+                        <td>瞳孔サイズ</td>
+                    </tr>
+                    <tr>
+                        <td>iris-color</td>
+                        <td><span class="badge badge-color">color</span></td>
+                        <td>layers[iris].color.iris</td>
+                        <td>虹彩の色</td>
+                    </tr>
+                    <tr>
+                        <td>line-color</td>
+                        <td><span class="badge badge-color">color</span></td>
+                        <td>layers[upper-lid].color.line 他</td>
+                        <td>まぶた線・まつ毛の色</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p class="note" style="margin-top:12px">
+                <span class="badge badge-transform">transform</span> はバウンディングボックス全体への操作。SVG の &lt;g transform&gt;
+                で完結する。<br />
+                <span class="badge badge-shape">shape</span> はコントロールポイントの座標変更。ShapeEditor が data-point を参照して書き換える。<br />
+                <span class="badge badge-color">color</span> は SVG の fill / stroke 属性の上書き。layers[].color で管理する。
+            </p>
+        </div>
+
+        <!-- ══════════════════════════════════════════════════════════
+     5. SVG 構造テンプレート
+══════════════════════════════════════════════════════════ -->
+        <div class="section">
+            <div class="section-title">5. SVG 構造テンプレート</div>
+
+            <pre
+                style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:20px;font-size:11px;font-family:'Courier New',monospace;color:rgba(255,255,255,0.7);line-height:1.8;overflow-x:auto"><code>&lt;!-- 目コンポーネント全体ラッパー --&gt;
+&lt;g data-part="eye" data-side="left"&gt;
+
+  &lt;!-- 0: 白目（形の基準・最背面） --&gt;
+  &lt;ellipse data-role="white-eye"
+    data-point-inner-canthus="20,50"
+    data-point-outer-canthus="80,50"
+    data-point-upper-apex="50,25"
+    data-point-lower-nadir="50,72"
+    data-point-pupil-center="50,50"
+    cx="50" cy="50" rx="30" ry="22"
+    fill="white" /&gt;
+
+  &lt;!-- 1: 下まぶた --&gt;
+  &lt;path data-role="lower-lid"
+    data-point-inner-canthus="20,50"
+    data-point-outer-canthus="80,50"
+    data-point-lower-nadir="50,72"
+    d="M20,50 Q50,72 80,50"
+    fill="none" stroke="#333" stroke-width="1.2" /&gt;
+
+  &lt;!-- 2: 虹彩 --&gt;
+  &lt;circle data-role="iris"
+    data-point-pupil-center="50,50"
+    cx="50" cy="50" r="14"
+    fill="#2C3E7A" /&gt;
+
+  &lt;!-- 3: 瞳孔 --&gt;
+  &lt;circle data-role="pupil"
+    data-point-pupil-center="50,50"
+    cx="50" cy="50" r="8"
+    fill="#111" /&gt;
+
+  &lt;!-- 4: ハイライト --&gt;
+  &lt;g data-role="highlight"&gt;
+    &lt;circle cx="57" cy="44" r="3.5" fill="white" /&gt;
+  &lt;/g&gt;
+
+  &lt;!-- 5: 上まぶた（最前面） --&gt;
+  &lt;path data-role="upper-lid"
+    data-point-inner-canthus="20,50"
+    data-point-outer-canthus="80,55"
+    data-point-upper-apex="50,25"
+    d="M20,50 Q50,25 80,55"
+    fill="none" stroke="#222" stroke-width="2.5" stroke-linecap="round" /&gt;
+
+  &lt;!-- 6: 上まつ毛（任意） --&gt;
+  &lt;g data-role="eyelash-upper"&gt;
+    &lt;!-- まつ毛の線群 --&gt;
+  &lt;/g&gt;
+
+&lt;/g&gt;</code></pre>
+
+            <p class="note" style="margin-top:12px">
+                data-point-* 属性にコントロールポイントの「名前→現在座標」を持たせる。<br />
+                ShapeEditor は これを読んで円マーカーを描画し、ドラッグ後に座標を書き戻す。
+            </p>
+        </div>
+
+    </body>
+</html>
