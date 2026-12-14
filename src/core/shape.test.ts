@@ -7,9 +7,11 @@ import { importSvg } from './import'
 import type { VectorNode } from './import'
 import { mapPath } from './path'
 import { place } from './render'
-import { applyShape, openness, readEyePoints, setOpenness, emptyShape } from './shape'
+import { applyShape, openness, readPoints, setOpenness, emptyShape } from './shape'
+import brow0001 from '../assets/parts/eyebrow/eyebrow-0001.svg?raw'
+import outline0001 from '../assets/parts/outline/outline-0001.svg?raw'
 
-const eye = importSvg(eye0001), base = readEyePoints(eye.geometry)!
+const eye = importSvg(eye0001), base = readPoints(eye.geometry)!.points
 const walk = (nodes: VectorNode[]): VectorNode[] => nodes.flatMap(n => [n, ...walk(n.children)])
 const role = (nodes: VectorNode[], r: string) => walk(nodes).find(n => n.attributes['data-role'] === r)!.attributes
 
@@ -53,7 +55,7 @@ describe('目の制御点を動かして形を変える', () => {
     const g = applyShape(eye.geometry, { points: { 'upper-apex': [0, 10] } })
     const again = importSvg(partSvg({ viewBox: eye.viewBox, geometry: g })).geometry
     expect(role(again, 'iris')['clip-path']).toBe('url(#eye-opening)')
-    expect(readEyePoints(again)!['upper-apex']).toEqual([50, 35])
+    expect(readPoints(again)!.points['upper-apex']).toEqual([50, 35])
     const twice = applyShape(again, { points: { 'upper-apex': [0, 5] } })
     expect(role(twice, 'upper-lid').d).toBe('M20,50 Q50,40 80,50')
     expect(walk(twice).filter(n => n.attributes.id === 'eye-opening')).toHaveLength(1)
@@ -64,5 +66,37 @@ describe('目の向きを顔に合わせる', () => {
   it('目頭が左にある目は、画面左では反転して目頭が鼻側に来る', () => {
     const [left, right] = place(setSlotPart(emptyCharacter(), 'eye', 'e'), () => importSvg(eye0003))
     expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])
+  })
+})
+
+describe('眉と輪郭の制御点を動かして形を変える', () => {
+  it('眉山だけを動かすと、眉頭と眉尻はそのままで弧の高さが変わる', () => {
+    const brow = importSvg(brow0001), g = applyShape(brow.geometry, { points: { 'brow-peak': [0, -4] } }), d = role(g, 'brow').d
+    expect(d).toMatch(/^M6,15 /); expect(d).toMatch(/68,12$/)
+    expect(role(g, 'brow')['data-point-brow-peak']).toBe('32.5,3.5')
+    expect(role(applyShape(brow.geometry, { points: {}, weight: 2 }), 'brow')['stroke-width']).toBe('7')
+  })
+
+  it('輪郭の頬を外へ出すと、反対側の頬も同じだけ外へ出て、頭頂とあご先は動かない', () => {
+    const face = importSvg(outline0001), d = role(applyShape(face.geometry, { points: { cheek: [-10, 0] } }), 'face').d
+    expect(d).toMatch(/^M18,150 /)
+    expect(d).toContain('282,150'); expect(d).toContain('150,16'); expect(d).toContain('150,286')
+  })
+
+  it('眉頭が左にある眉は、目と同じく画面左では反転して眉頭が鼻側に来る', () => {
+    const [left, right] = place(setSlotPart(emptyCharacter(), 'eyebrow', 'b'), () => importSvg(brow0001))
+    expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])
+  })
+})
+
+describe('目は元の形でもまぶたの内側だけに描く', () => {
+  const clipped = (nodes: VectorNode[]): string[] => nodes.flatMap(n => [...n.attributes['clip-path'] ? [n.attributes['data-role']] : [], ...clipped(n.children)])
+  it('形を変えていない目でも、白目・虹彩・瞳孔・ハイライトを切り抜く', () => {
+    expect(clipped(applyShape(eye.geometry)).sort()).toEqual(['highlight', 'iris', 'pupil', 'white-eye'])
+    expect(clipped(applyShape(eye.geometry, emptyShape()))).toHaveLength(4)
+  })
+  it('眉は形を変えていなければそのまま', () => {
+    const brow = importSvg(brow0001).geometry
+    expect(applyShape(brow)).toBe(brow)
   })
 })

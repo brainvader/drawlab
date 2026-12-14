@@ -9,47 +9,46 @@ import { ShapeControls } from '@/components/shape/ShapeControls'
 import { updateLayer } from '@/core/character'
 import { partSvg } from '@/core/export'
 import type { VectorNode } from '@/core/import'
-import { definePart } from '@/core/part'
+import { categoryOf, definePart } from '@/core/part'
 import type { CatalogEntry } from '@/core/part'
 import { place, transformAttr } from '@/core/render'
-import { applyShape, isEmptyShape, movePoint, readEyePoints, shapedPoints } from '@/core/shape'
+import { applyShape, isEmptyShape, movePoint, readPoints, shapeKinds, shapedPoints } from '@/core/shape'
 import { addUserPart } from '@/storage/catalog'
 import { openDatabase } from '@/storage/db'
 import { persistCreator } from '@/storage/persist'
-import { addCatalogPart, catalogParts, lookupFor, useCreator } from '@/store/creator'
+import { addCatalogPart, catalogParts, lookupFor, nextPartId, useCreator } from '@/store/creator'
 import { useShape } from '@/store/shape'
 import { cn } from '@/lib/utils'
 
-// Registered parts use their own "u" numbers so that they never collide with parts bundled in a later version.
-function nextUserId() {
-  const used = catalogParts.map(p => Number(/^eye-u(\d+)$/.exec(p.id)?.[1] ?? 0))
-  return `eye-u${String(Math.max(0, ...used) + 1).padStart(4, '0')}`
-}
-
 /** Imported SVGs may carry control points without naming their part type, which the catalog requires. */
-function withPartType(geometry: VectorNode[]): VectorNode[] {
-  return JSON.stringify(geometry).includes('"data-part":') ? geometry : [{ type: 'g', attributes: { 'data-part': 'eye', 'data-side': 'left' }, children: geometry }]
+function withPartType(geometry: VectorNode[], partType: string, oneSided: boolean): VectorNode[] {
+  return JSON.stringify(geometry).includes('"data-part":') ? geometry : [{ type: 'g', attributes: { 'data-part': partType, ...oneSided && { 'data-side': 'left' } }, children: geometry }]
 }
 
 export function ShapeEditorPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { charaId, character, update } = useCreator()
-  const { shape, load, undo, redo, past, future } = useShape()
+  const shapeStore = useShape(), { shape, load, undo, redo, past, future } = shapeStore
+  const editing = { ...shapeStore, mergeKey: () => useShape.getState().mergeKey }
   const [showPoints, setShowPoints] = useState(true)
   const [label, setLabel] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   const chara = params.get('chara')
-  const layer = chara && chara === charaId ? character.layers.find(l => l.id === params.get('layer') && l.slot === 'eye' && !l.locked) : undefined
-  const eyes = catalogParts.filter(p => readEyePoints(p.geometry))
-  const partId = layer?.partId ?? params.get('part') ?? eyes[0]?.id ?? ''
-  const part = lookupFor(character)(partId)
-  const base = useMemo(() => part ? readEyePoints(part.geometry) : null, [part])
+  const lookup = lookupFor(character)
+  const layer = chara && chara === charaId ? character.layers.find(l => l.id === params.get('layer') && !l.locked) : undefined
+  const reshapable = catalogParts.filter(p => readPoints(p.geometry))
+  const partId = layer?.partId ?? params.get('part') ?? reshapable[0]?.id ?? ''
+  const part = lookup(partId)
+  const read = useMemo(() => part ? readPoints(part.geometry) : null, [part])
+  const kind = read?.kind, base = read?.points
 
-  // Keyed by which eye is open, not by its saved shape: saving must not reset the undo history.
+  // Keyed by which part is open, not by its saved shape: saving must not reset the undo history.
   useEffect(() => { load(layer?.shape); setLabel(null); setMessage('') }, [partId, layer?.id])
+  // The store outlives the page: leave nothing (such as a selected eyebrow point) for the next part opened.
+  useEffect(() => () => load(), [])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -58,15 +57,15 @@ export function ShapeEditorPage() {
       const s = useShape.getState()
       if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) s.redo(); else s.undo(); return }
       if (e.key === 'Escape') s.select(null)
-      if (!input && e.key.startsWith('Arrow') && s.selected && base && part) {
+      if (!input && e.key.startsWith('Arrow') && s.selected && kind && base && part) {
         e.preventDefault()
         const n = e.shiftKey ? 5 : 1, [x, y] = shapedPoints(base, s.shape)[s.selected]
-        s.edit(movePoint(base, s.shape, s.selected, [x + (e.key === 'ArrowRight' ? n : e.key === 'ArrowLeft' ? -n : 0), y + (e.key === 'ArrowDown' ? n : e.key === 'ArrowUp' ? -n : 0)], part.viewBox), `nudge:${s.selected}`)
+        s.edit(movePoint(kind, base, s.shape, s.selected, [x + (e.key === 'ArrowRight' ? n : e.key === 'ArrowLeft' ? -n : 0), y + (e.key === 'ArrowDown' ? n : e.key === 'ArrowUp' ? -n : 0)], part.viewBox), `nudge:${s.selected}`)
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [base, part])
+  }, [kind, base, part])
 
   const apply = async () => {
     if (!layer) return
@@ -77,12 +76,12 @@ export function ShapeEditorPage() {
 
   const register = async () => {
     const name = label?.trim()
-    if (!part || !name || busy) return
+    if (!part || !kind || !name || busy) return
     setBusy(true)
-    const id = nextUserId(), difficulty = catalogParts.find(p => p.id === partId)?.difficulty ?? 1
-    const entry: CatalogEntry = { id, label: name, category: '目', partType: 'eye', side: 'left', difficulty, desc: '', impressions: [], tags: [], svgPath: '', normalizedViewBox: part.viewBox.join(' '), anchorPoints: null }
+    const { partType } = kind, id = nextPartId(partType), difficulty = catalogParts.find(p => p.id === partId)?.difficulty ?? 1
+    const entry: CatalogEntry = { id, label: name, category: categoryOf(partType), partType, side: kind.sides ? 'left' : null, difficulty, desc: '', impressions: [], tags: [], svgPath: '', normalizedViewBox: part.viewBox.join(' '), anchorPoints: null }
     try {
-      const svg = partSvg({ viewBox: part.viewBox, geometry: withPartType(applyShape(part.geometry, shape)) }), defined = definePart(entry, svg)
+      const svg = partSvg({ viewBox: part.viewBox, geometry: withPartType(applyShape(part.geometry, shape), partType, !!kind.sides) }), defined = definePart(entry, svg)
       if (isTauri()) await addUserPart(await openDatabase(), entry, svg)
       addCatalogPart(defined)
       setLabel(null); setMessage(`「${name}」を図鑑に登録しました。${isTauri() ? '' : 'ブラウザでは、再読み込みすると消えます。'}`)
@@ -90,7 +89,8 @@ export function ShapeEditorPage() {
     finally { setBusy(false) }
   }
 
-  const face = layer && place(updateLayer(character, layer.id, { shape }), lookupFor(character))
+  const face = layer && place(updateLayer(character, layer.id, { shape }), lookup)
+  const listed = kind ? reshapable.filter(p => p.partType === kind.partType) : reshapable
   return (
     <div className="flex h-dvh flex-col bg-background">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-3">
@@ -108,11 +108,11 @@ export function ShapeEditorPage() {
           {layer && <Button size="sm" onClick={() => void apply()}><Check />キャラに反映</Button>}
         </div>
       </header>
-      {part && base ? (
+      {part && kind && base ? (
         <main className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)_200px]">
-          <ShapeControls base={base} viewBox={part.viewBox} />
+          <ShapeControls kind={kind} base={base} viewBox={part.viewBox} editing={editing} className="min-h-0 overflow-y-auto border-r bg-background" />
           <div className="flex min-h-0 flex-col gap-2 bg-muted/40 p-4">
-            <ShapeCanvas part={part} base={base} color={layer?.color} showPoints={showPoints} />
+            <ShapeCanvas part={part} kind={kind} base={base} color={layer?.color} showPoints={showPoints} />
             <div className="flex justify-center gap-1">
               <Button variant="outline" size="icon-sm" aria-label="元に戻す" title="元に戻す（Ctrl+Z）" disabled={!past.length} onClick={undo}><Undo2 /></Button>
               <Button variant="outline" size="icon-sm" aria-label="やり直す" title="やり直す（Ctrl+Shift+Z）" disabled={!future.length} onClick={redo}><Redo2 /></Button>
@@ -126,9 +126,12 @@ export function ShapeEditorPage() {
                 {face.map(p => <g key={p.key} transform={transformAttr(p.abs, p.part)}><Part part={p.part} scope={`face-${p.key}`} /></g>)}
               </svg>
             </> : <>
-              <h2 className="mb-2 text-[11px] font-semibold text-muted-foreground">元にする目</h2>
+              <nav aria-label="部位" className="mb-3 flex gap-1">
+                {shapeKinds.map(k => { const first = reshapable.find(p => p.partType === k.partType); return <button key={k.partType} disabled={!first} aria-current={k === kind} onClick={() => first && setParams({ part: first.id })} className={cn('flex-1 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40', k === kind && 'bg-secondary font-semibold text-foreground')}>{k.label}</button> })}
+              </nav>
+              <h2 className="mb-2 text-[11px] font-semibold text-muted-foreground">元にする{kind?.label ?? 'パーツ'}</h2>
               <div className="flex flex-col gap-2">
-                {eyes.map(p => <button key={p.id} onClick={() => setParams({ part: p.id })} aria-pressed={p.id === partId} className={cn('border p-2 text-left text-[11px] hover:bg-muted', p.id === partId && 'border-violet-400 bg-violet-50')}><Thumbnail part={p} scope={`eye-${p.id}`} className="h-20 w-full" />{p.label}</button>)}
+                {listed.map(p => <button key={p.id} onClick={() => setParams({ part: p.id })} aria-pressed={p.id === partId} className={cn('border p-2 text-left text-[11px] hover:bg-muted', p.id === partId && 'border-violet-400 bg-violet-50')}><Thumbnail part={p} scope={`source-${p.id}`} className="h-20 w-full" />{p.label}</button>)}
               </div>
             </>}
           </aside>

@@ -1,7 +1,7 @@
 import type { VectorNode, ViewBox } from './import'
 import { drawOrder } from './character'
 import type { Character, Layer, LayerColor, Transform } from './character'
-import { applyShape, readEyePoints } from './shape'
+import { applyShape, drawnForRight } from './shape'
 import { faceTemplate, fit, freeBox, slotSpec } from './template'
 
 export interface PartShape { viewBox: ViewBox; geometry: VectorNode[] }
@@ -15,15 +15,9 @@ export interface Placed { key: string; layer: Layer; mirror: boolean; part: Part
 const isPair = (l: Layer) => l.slot !== 'free' && !!slotSpec(l.slot).pair
 const base = (l: Layer, part: PartShape) => fit(part.viewBox, l.slot === 'free' ? freeBox : slotSpec(l.slot).box)
 
-/** True for an eye drawn with its inner corner on the left, which belongs on the viewer's right. */
-export const drawnForRight = (part: PartShape) => {
-  const p = readEyePoints(part.geometry)
-  return !!p && p['inner-canthus'][0] < p['outer-canthus'][0]
-}
-
 export function toAbsolute(l: Layer, part: PartShape): Absolute {
   const b = base(l, part), t = l.transform, half = isPair(l) ? (l.spacing ?? 0) / 2 : 0
-  return { x: b.x + t.x - half, y: b.y + t.y, scaleX: b.scale * t.scaleX, scaleY: b.scale * t.scaleY, rotation: t.rotation, flipX: !!l.flipX !== (l.slot === 'eye' && drawnForRight(part)) }
+  return { x: b.x + t.x - half, y: b.y + t.y, scaleX: b.scale * t.scaleX, scaleY: b.scale * t.scaleY, rotation: t.rotation, flipX: !!l.flipX !== (isPair(l) && drawnForRight(part.geometry)) }
 }
 
 /** Inverse of toAbsolute for the stored (left) side. */

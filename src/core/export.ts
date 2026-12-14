@@ -29,7 +29,7 @@ export function exportSvg(placed: Placed[]) {
   root.setAttribute('viewBox', `0 0 ${width} ${height}`); root.setAttribute('width', String(width)); root.setAttribute('height', String(height))
   for (const p of placed) {
     const group = document.createElementNS(ns, 'g'); group.setAttribute('transform', transformAttr(p.abs, p.part))
-    const inner = document.createElementNS(ns, 'svg'); inner.setAttribute('viewBox', p.part.viewBox.join(' ')); inner.setAttribute('width', String(p.part.viewBox[2])); inner.setAttribute('height', String(p.part.viewBox[3]))
+    const inner = document.createElementNS(ns, 'svg'); inner.setAttribute('viewBox', p.part.viewBox.join(' ')); inner.setAttribute('width', String(p.part.viewBox[2])); inner.setAttribute('height', String(p.part.viewBox[3])); inner.setAttribute('overflow', 'visible')
     appendNodes(inner, p.part.geometry, p.key); group.appendChild(inner); root.appendChild(group)
   }
   return new XMLSerializer().serializeToString(root)

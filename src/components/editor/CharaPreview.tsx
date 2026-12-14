@@ -8,10 +8,13 @@ import { faceTemplate, slotSpec } from '@/core/template'
 import { fromAbsolute, mirrorAbsolute, place, transformAttr } from '@/core/render'
 import type { Absolute, Placed } from '@/core/render'
 import type { Transform } from '@/core/character'
+import { mirroredPoints, movePoint, shapedPoints } from '@/core/shape'
+import { useLayerShape } from './useLayerShape'
 
 type Operation =
   | { mode: 'move' | 'scale' | 'rotate'; placed: Placed; start: DOMPoint; t0: Transform; left0: Absolute }
   | { mode: 'pan'; x: number; y: number; pan: { x: number; y: number } }
+  | { mode: 'point'; key: string; frame: SVGGElement; dx: number; dy: number }
 
 const { width: W, height: H } = faceTemplate
 // Screen pixels within which a dragged part's center jumps onto the vertical center line.
@@ -19,12 +22,27 @@ const snapDistance = 6
 const center = (a: Absolute, p: Placed) => ({ x: a.x + p.part.viewBox[2] * a.scaleX / 2, y: a.y + p.part.viewBox[3] * a.scaleY / 2 })
 
 export function CharaPreview() {
-  const { character, selected, select, transform, breakMerge, undo, redo, past, future } = useCreator()
+  const { character, selected, select, transform, breakMerge, undo, redo, past, future, shaping } = useCreator()
+  const editingShape = useLayerShape()
   const placed = useMemo(() => place(character, lookupFor(character)), [character])
   const svg = useRef<SVGSVGElement>(null), world = useRef<SVGGElement>(null), host = useRef<HTMLDivElement>(null), op = useRef<Operation | null>(null)
   const [size, setSize] = useState({ w: 800, h: 700 }), [zoom, setZoom] = useState(.9), [pan, setPan] = useState({ x: 0, y: 0 })
   const [hand, setHand] = useState(false), [space, setSpace] = useState(false), [grid, setGrid] = useState(false), [guide, setGuide] = useState(true)
   const [snapped, setSnapped] = useState(false)
+  const viewBefore = useRef<{ zoom: number; pan: { x: number; y: number } } | null>(null)
+
+  // Editing a shape zooms to that part (both sides of a pair) and returns to the previous view afterwards.
+  useEffect(() => {
+    if (!shaping) { if (viewBefore.current) { setZoom(viewBefore.current.zoom); setPan(viewBefore.current.pan); viewBefore.current = null } return }
+    const copies = placed.filter(p => p.layer.id === shaping)
+    if (!copies.length) return
+    const xs = copies.flatMap(p => [p.abs.x, p.abs.x + p.part.viewBox[2] * p.abs.scaleX]), ys = copies.flatMap(p => [p.abs.y, p.abs.y + p.part.viewBox[3] * p.abs.scaleY])
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
+    // Twice the part's size and at most 2.5x, so the rest of the face stays in view around it.
+    const z = Math.max(.1, Math.min(2.5, size.w / Math.max(1, (x1 - x0) * 2), size.h / Math.max(1, (y1 - y0) * 2)))
+    viewBefore.current ??= { zoom, pan }
+    setZoom(z); setPan({ x: -((x0 + x1) / 2 - W / 2) * z, y: -((y0 + y1) / 2 - H / 2) * z })
+  }, [shaping]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
@@ -58,6 +76,7 @@ export function CharaPreview() {
     e.stopPropagation(); e.preventDefault()
     svg.current!.setPointerCapture(e.pointerId)
     if (hand || space || e.button === 1) { op.current = { mode: 'pan', x: e.clientX, y: e.clientY, pan }; return }
+    if (editingShape) { editingShape.editing.select(null); return }
     if (!p) { select(null); return }
     select(p.layer.id)
     if (p.layer.locked) return
@@ -69,6 +88,12 @@ export function CharaPreview() {
     const o = op.current
     if (!o) return
     if (o.mode === 'pan') { setPan({ x: o.pan.x + e.clientX - o.x, y: o.pan.y + e.clientY - o.y }); return }
+    if (o.mode === 'point') {
+      if (!editingShape) return
+      const { kind, base, part, editing } = editingShape, q = new DOMPoint(e.clientX, e.clientY).matrixTransform(o.frame.getScreenCTM()!.inverse())
+      editing.edit(movePoint(kind, base, editing.shape, o.key, [q.x + o.dx, q.y + o.dy], part.viewBox), 'drag')
+      return
+    }
     const q = point(e.clientX, e.clientY), { placed: p, t0, left0 } = o, sign = p.mirror ? -1 : 1, id = p.layer.id
     if (o.mode === 'move') {
       let x = t0.x + sign * (q.x - o.start.x)
@@ -93,7 +118,34 @@ export function CharaPreview() {
     const next = fromAbsolute(p.layer, p.part, { x: lc.x - p.part.viewBox[2] * sx / 2, y: lc.y - p.part.viewBox[3] * sy / 2, scaleX: sx, scaleY: sy, rotation: left0.rotation })
     transform(id, { x: next.x, y: next.y, scaleX: next.scaleX, scaleY: next.scaleY }, 'drag')
   }
-  const end = () => { op.current = null; setSnapped(false) }
+  const end = () => { if (op.current?.mode === 'point') breakMerge(); op.current = null; setSnapped(false) }
+
+  // A control point is dragged in the frame of the copy it was grabbed on, so a mirrored copy moves it mirrored.
+  const startPoint = (e: ReactPointerEvent<SVGElement>, key: string) => {
+    if (e.button !== 0 || hand || space || !editingShape) return
+    e.stopPropagation(); e.preventDefault()
+    svg.current!.setPointerCapture(e.pointerId)
+    const frame = e.currentTarget.parentNode as SVGGElement, q = new DOMPoint(e.clientX, e.clientY).matrixTransform(frame.getScreenCTM()!.inverse())
+    const [x, y] = shapedPoints(editingShape.base, editingShape.editing.shape)[key]
+    breakMerge(); editingShape.editing.select(key)
+    op.current = { mode: 'point', key, frame, dx: x - q.x, dy: y - q.y }
+  }
+  const handles = (p: Placed) => {
+    if (!editingShape || p.layer.id !== editingShape.layer.id) return null
+    const { kind, base, editing } = editingShape, points = shapedPoints(base, editing.shape), [vx, vy] = p.part.viewBox
+    const rx = 5 / (zoom * p.abs.scaleX), ry = 5 / (zoom * p.abs.scaleY)
+    return <g key={`pts-${p.key}`} transform={transformAttr(p.abs, p.part)}><g transform={`translate(${-vx} ${-vy})`}>
+      {kind.symmetric && mirroredPoints(kind, base, points).map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx={rx * .8} ry={ry * .8} fill="none" stroke="#8b5cf6" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />)}
+      {kind.points.map(({ key, label, axis }) => {
+        const [x, y] = points[key], active = editing.selected === key
+        return <g key={key} data-testid={`point-${key}${p.mirror ? '-mirror' : ''}`} style={{ cursor: axis ? 'ns-resize' : 'move' }} onPointerDown={e => startPoint(e, key)}>
+          <title>{label}</title>
+          <ellipse cx={x} cy={y} rx={rx * 2.2} ry={ry * 2.2} fill="transparent" />
+          <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={active ? '#8b5cf6' : 'white'} stroke="#8b5cf6" strokeWidth={1.5} opacity={p.mirror ? .7 : 1} vectorEffect="non-scaling-stroke" />
+        </g>
+      })}
+    </g></g>
+  }
 
   return (
     <div ref={host} className="relative min-h-0 min-w-0 overflow-hidden bg-muted/40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
@@ -110,7 +162,7 @@ export function CharaPreview() {
             })}
           </g>}
           {placed.map(p => (
-            <g key={p.key} transform={transformAttr(p.abs, p.part)} onPointerDown={e => start(e, p)} style={{ cursor: p.layer.locked ? 'not-allowed' : hand || space ? 'grab' : 'move' }}>
+            <g key={p.key} transform={transformAttr(p.abs, p.part)} onPointerDown={e => start(e, p)} opacity={editingShape && p.layer.id !== editingShape.layer.id ? .3 : undefined} pointerEvents={editingShape ? 'none' : undefined} style={{ cursor: p.layer.locked ? 'not-allowed' : hand || space ? 'grab' : 'move' }}>
               <Part part={p.part} scope={p.key} /><rect width={p.part.viewBox[2]} height={p.part.viewBox[3]} fill="transparent" />
             </g>
           ))}
@@ -119,7 +171,8 @@ export function CharaPreview() {
             <line x1={W / 2} x2={W / 2} y1={0} y2={H} vectorEffect="non-scaling-stroke" {...snapped && { stroke: '#6d28d9', strokeWidth: 2, strokeDasharray: 'none', opacity: 1 / .6 }} />
             {guide && <line x1={0} x2={W} y1={H / 2} y2={H / 2} vectorEffect="non-scaling-stroke" />}
           </g>}
-          {placed.filter(p => p.layer.id === selected).map(p => {
+          {placed.map(handles)}
+          {!editingShape && placed.filter(p => p.layer.id === selected).map(p => {
             const [, , w, h] = p.part.viewBox, rx = 4 / (zoom * p.abs.scaleX), ry = 4 / (zoom * p.abs.scaleY), stroke = p.layer.locked ? '#a1a1aa' : '#8b5cf6'
             return <g key={`sel-${p.key}`} transform={transformAttr(p.abs, p.part)}>
               <rect width={w} height={h} fill="none" stroke={stroke} strokeWidth={1.2} strokeDasharray={p.mirror ? '4 3' : undefined} vectorEffect="non-scaling-stroke" pointerEvents="none" />

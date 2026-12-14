@@ -1,50 +1,50 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { eyePointLabel, eyePoints, lerpShape, movePoint, openness, presets, presetShape, setOpenness, shapedPoints } from '@/core/shape'
-import type { EyePoint, EyePoints, PresetId, ShapeRatio } from '@/core/shape'
+import { lerpShape, movePoint, shapedPoints } from '@/core/shape'
+import type { Points, Shape, ShapeKind } from '@/core/shape'
 import type { ViewBox } from '@/core/import'
-import { useShape } from '@/store/shape'
 import { cn } from '@/lib/utils'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="border-b px-4 py-3"><h2 className="mb-2 text-[11px] font-semibold text-muted-foreground">{title}</h2>{children}</section>
 }
 
-function Slider({ label, value, min, max, step, text, onChange }: { label: string; value: number; min: number; max: number; step: number; text: string; onChange: (v: number) => void }) {
-  const breakMerge = useShape(s => s.breakMerge)
-  return (
-    <label className="block">
-      <span className="flex justify-between text-[11px]"><span>{label}</span><span className="tabular-nums text-muted-foreground">{text}</span></span>
-      <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} onPointerUp={breakMerge} onBlur={breakMerge} className="w-full accent-violet-500" />
-    </label>
-  )
+const round = (n: number) => Math.round(n * 10) / 10
+const signed = (v: number) => `${v > 0 ? '+' : ''}${round(v)}`
+
+/** How a shape is read and changed: the shape editor's own store, or a layer of the open character. */
+export interface ShapeEditing {
+  shape: Shape; selected: string | null
+  select: (point: string | null) => void
+  /** Consecutive edits sharing a merge key form one undo step until breakMerge. */
+  edit: (shape: Shape, mergeKey?: string) => void
+  breakMerge: () => void
+  mergeKey: () => string | null
 }
 
-const ratios: { key: ShapeRatio; label: string }[] = [{ key: 'iris', label: '虹彩の大きさ' }, { key: 'pupil', label: '瞳孔の大きさ' }, { key: 'upper', label: '上ラインの太さ' }, { key: 'lower', label: '下ラインの太さ' }]
-const round = (n: number) => Math.round(n * 10) / 10
-
-export function ShapeControls({ base, viewBox }: { base: EyePoints; viewBox: ViewBox }) {
-  const { shape, selected, select, edit, breakMerge } = useShape()
+export function ShapeControls({ kind, base, viewBox, editing, className }: { kind: ShapeKind; base: Points; viewBox: ViewBox; editing: ShapeEditing; className?: string }) {
+  const { shape, selected, select, edit, breakMerge } = editing
   const points = shapedPoints(base, shape), [vx, vy, vw, vh] = viewBox
+  const sliders = useMemo(() => kind.sliders(base, viewBox), [kind, base, viewBox])
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [base])
 
-  const set = (key: EyePoint, axis: 0 | 1, v: number, merge?: string) => {
+  const set = (key: string, axis: 0 | 1, v: number, merge?: string) => {
     if (!Number.isFinite(v)) return
     const to: [number, number] = [...points[key]]
     to[axis] = v
-    edit(movePoint(base, shape, key, to, viewBox), merge)
+    edit(movePoint(kind, base, shape, key, to, viewBox), merge)
   }
-  const preset = (id: PresetId) => {
+  const preset = (make: (base: Points, box: ViewBox) => typeof shape) => {
     cancelAnimationFrame(frame.current)
-    const from = shape, to = presetShape(id, base), began = performance.now()
+    const from = shape, to = make(base, viewBox), began = performance.now()
     breakMerge()
     edit(from, 'preset')
     const tick = (now: number) => {
       // An edit or undo made meanwhile wins over the rest of the animation.
-      if (useShape.getState().mergeKey !== 'preset') return
+      if (editing.mergeKey() !== 'preset') return
       const t = Math.max(0, Math.min(1, (now - began) / 200))
       edit(t === 1 ? to : lerpShape(from, to, t * (2 - t)), 'preset')
       if (t < 1) frame.current = requestAnimationFrame(tick)
@@ -52,47 +52,47 @@ export function ShapeControls({ base, viewBox }: { base: EyePoints; viewBox: Vie
     }
     frame.current = requestAnimationFrame(tick)
   }
-  const pointSlider = (label: string, key: EyePoint, axis: 0 | 1, sign: 1 | -1 = 1) => {
-    const d = round((points[key][axis] - base[key][axis]) * sign), range = axis ? vh * .2 : vw * .2
-    return <Slider label={label} value={d} min={-range} max={range} step={.5} text={`${d > 0 ? '+' : ''}${d}`} onChange={v => set(key, axis, base[key][axis] + v * sign, `${key}:${axis}`)} />
-  }
-  const open = openness(base, shape)
+  const spec = selected ? kind.points.find(p => p.key === selected) : undefined
 
   return (
-    <aside className="min-h-0 overflow-y-auto border-r bg-background">
+    <div className={className}>
       <Section title="プリセット">
-        <div className="flex flex-wrap gap-1.5">{presets.map(p => <Button key={p.id} variant="outline" size="xs" onClick={() => preset(p.id)}>{p.label}</Button>)}</div>
+        <div className="flex flex-wrap gap-1.5">{kind.presets.map(p => <Button key={p.id} variant="outline" size="xs" onClick={() => preset(p.shape)}>{p.label}</Button>)}</div>
       </Section>
       <Section title="パラメータ">
         <div className="flex flex-col gap-2.5">
-          <Slider label="目の開閉" value={open} min={0} max={1} step={.01} text={open.toFixed(2)} onChange={v => edit(setOpenness(base, shape, v, viewBox), 'openness')} />
-          {pointSlider('目尻の高さ', 'outer-canthus', 1, -1)}
-          {pointSlider('目頭の高さ', 'inner-canthus', 1, -1)}
-          {pointSlider('寄り目・離れ目', 'pupil-center', 0)}
-          {pointSlider('視線の高さ', 'pupil-center', 1, -1)}
-          {ratios.map(({ key, label }) => <Slider key={key} label={label} value={shape[key] ?? 1} min={.3} max={2} step={.05} text={`${Math.round((shape[key] ?? 1) * 100)}%`} onChange={v => edit({ ...shape, [key]: v }, key)} />)}
+          {sliders.map(s => {
+            const v = s.get(shape)
+            return (
+              <label key={s.id} className="block">
+                <span className="flex justify-between text-[11px]"><span>{s.label}</span><span className="tabular-nums text-muted-foreground">{s.text ? s.text(v) : signed(v)}</span></span>
+                <input type="range" aria-label={s.label} min={s.min} max={s.max} step={s.step} value={v} onChange={e => edit(s.set(shape, Number(e.target.value)), s.id)} onPointerUp={breakMerge} onBlur={breakMerge} className="w-full accent-violet-500" />
+              </label>
+            )
+          })}
         </div>
       </Section>
       <Section title="制御点">
         <ul>
-          {eyePoints.map(key => (
+          {kind.points.map(({ key, label }) => (
             <li key={key}><button onClick={() => select(key)} aria-pressed={selected === key} className={cn('flex w-full justify-between px-2 py-1 text-xs hover:bg-muted', selected === key && 'bg-secondary font-semibold')}>
-              <span>{eyePointLabel[key]}</span><span className="tabular-nums text-muted-foreground">{round(points[key][0])}, {round(points[key][1])}</span>
+              <span>{label}</span><span className="tabular-nums text-muted-foreground">{round(points[key][0])}, {round(points[key][1])}</span>
             </button></li>
           ))}
         </ul>
-        {selected && (
+        {selected && spec && (
           <div className="mt-2 flex items-end gap-2">
             {([0, 1] as const).map(axis => (
               <label key={axis} className="min-w-0 flex-1 text-[10px] text-muted-foreground">{axis ? 'Y' : 'X'}
-                <input type="number" step={1} min={axis ? vy : vx} max={axis ? vy + vh : vx + vw} value={round(points[selected][axis])} onChange={e => { if (e.target.value !== '') set(selected, axis, Number(e.target.value), `${selected}:${axis}`) }} onBlur={breakMerge} className="h-8 w-full border bg-background px-2 text-xs tabular-nums text-foreground" />
+                <input type="number" step={1} disabled={!axis && spec.axis} min={axis ? vy - vh / 2 : vx - vw / 2} max={axis ? vy + vh * 1.5 : vx + vw * 1.5} value={round(points[selected][axis])} onChange={e => { if (e.target.value !== '') set(selected, axis, Number(e.target.value), `${selected}:${axis}`) }} onBlur={breakMerge} className="h-8 w-full border bg-background px-2 text-xs tabular-nums text-foreground disabled:text-muted-foreground" />
               </label>
             ))}
             <Button variant="outline" size="icon-sm" aria-label="上へ1動かす" onClick={() => set(selected, 1, points[selected][1] - 1)}><ChevronUp /></Button>
             <Button variant="outline" size="icon-sm" aria-label="下へ1動かす" onClick={() => set(selected, 1, points[selected][1] + 1)}><ChevronDown /></Button>
           </div>
         )}
+        {kind.symmetric && <p className="mt-2 text-[10px] leading-5 text-muted-foreground">左半分の点を動かすと、右半分も鏡写しで動きます。頭頂とあご先は上下にだけ動きます。</p>}
       </Section>
-    </aside>
+    </div>
   )
 }

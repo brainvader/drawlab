@@ -56,6 +56,20 @@
     "anchorPoints": { "primary": null, "secondary": null }
   },
   {
+    "id": "eyebrow-0001",
+    "label": "基本の眉",
+    "category": "眉",
+    "partType": "eyebrow",
+    "side": "left",
+    "difficulty": 1,
+    "desc": "眉頭から眉尻へゆるやかに弧を描く、標準的な眉。",
+    "impressions": ["やさしい"],
+    "tags": ["#基本", "#標準"],
+    "svgPath": "src/assets/parts/eyebrow/eyebrow-0001.svg",
+    "normalizedViewBox": "0 0 74 22",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
     "id": "outline-0001",
     "label": "たまご形の輪郭",
     "category": "輪郭",

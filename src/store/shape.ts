@@ -1,12 +1,12 @@
 import { create } from 'zustand'
 import { emptyShape } from '@/core/shape'
-import type { EyePoint, Shape } from '@/core/shape'
+import type { Shape } from '@/core/shape'
 
 interface State {
-  shape: Shape; selected: EyePoint | null
+  shape: Shape; selected: string | null
   past: Shape[]; future: Shape[]; mergeKey: string | null
   load: (shape?: Shape) => void
-  select: (point: EyePoint | null) => void
+  select: (point: string | null) => void
   /** Consecutive edits sharing a merge key form one undo step until breakMerge. */
   edit: (shape: Shape, mergeKey?: string) => void
   undo: () => void; redo: () => void; breakMerge: () => void

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '../data/parts-catalog.json'
 import { memoryDb } from './memoryDb'
-import { addUserPart, listUserParts, seedCatalog, listParts } from './catalog'
+import { addUserPart, deleteUserPart, listUserParts, updateUserPart, seedCatalog, listParts } from './catalog'
 import type { CatalogEntry } from './catalog'
 
 describe('パーツカタログをDBに用意する', () => {
@@ -24,6 +24,18 @@ describe('パーツカタログをDBに用意する', () => {
     await seedCatalog(db, catalog as CatalogEntry[])
     await addUserPart(db, entry, '<svg/>')
     expect(await listUserParts(db)).toEqual([{ entry, svg: '<svg/>' }])
+  })
+
+  it('登録したパーツの情報を変えたり削除したりできるが、同梱のパーツは変わらない', async () => {
+    const db = memoryDb(), bundled = (catalog as CatalogEntry[])[0], entry = { ...bundled, id: 'eye-u0001', svgPath: '' }
+    await seedCatalog(db, [bundled])
+    await addUserPart(db, entry, '<svg/>')
+    await updateUserPart(db, { ...entry, label: '眠い目', tags: ['#ジト目'] })
+    await updateUserPart(db, { ...bundled, label: '書き換え' })
+    expect((await listUserParts(db))[0].entry).toMatchObject({ label: '眠い目', tags: ['#ジト目'] })
+    await deleteUserPart(db, 'eye-u0001'); await deleteUserPart(db, bundled.id)
+    expect(await listUserParts(db)).toEqual([])
+    expect(await listParts(db)).toEqual([bundled])
   })
 
   it('配列のフィールド（印象・タグ）と接続点が元の形で読み戻せる', async () => {
