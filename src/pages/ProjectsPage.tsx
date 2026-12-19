@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { isTauri } from '@tauri-apps/api/core'
-import { BookOpen, Plus, Ruler, Spline, Trash2 } from 'lucide-react'
+import { BookOpen, Plus, Spline, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Part } from '@/components/Vector'
 import { parseCharacter, uid } from '@/core/character'
@@ -54,7 +54,6 @@ export function ProjectsPage() {
         <nav className="ml-auto flex gap-1">
           <Button asChild variant="ghost" size="sm"><Link to="/catalog"><BookOpen />パーツ図鑑</Link></Button>
           <Button asChild variant="ghost" size="sm"><Link to="/shape-editor"><Spline />シェイプエディター</Link></Button>
-          <Button asChild variant="ghost" size="sm"><Link to="/practice/line"><Ruler />練習：線を写す</Link></Button>
         </nav>
       </header>
       <main className="mx-auto max-w-5xl px-6 py-8">
