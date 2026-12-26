@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { isTauri } from '@tauri-apps/api/core'
 import { Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Thumbnail } from '@/components/Vector'
@@ -13,7 +12,7 @@ import type { Point } from '@/core/path'
 import { kindFor, normalizePlaced, readPoints } from '@/core/shape'
 import { addUserPart, updateUserPart } from '@/storage/catalog'
 import { PointPicker } from './PointPicker'
-import { openDatabase } from '@/storage/db'
+import { hasStorage, openDatabase } from '@/storage/db'
 import { addCatalogPart, nextPartId } from '@/store/creator'
 
 const words = (s: string) => s.split(/[\s,、，]+/).map(w => w.trim()).filter(Boolean)
@@ -92,7 +91,7 @@ export function PartFormDialog({ part, defaultPartType, onClose, onSaved }: { pa
       const meta = { label: label.trim(), category: categoryOf(partType), partType, difficulty, desc: desc.trim(), impressions: words(impressions).map(w => w.replace(/^#/, '')), tags: words(tags).map(w => w.startsWith('#') ? w : `#${w}`) }
       if (part) {
         const entry: CatalogEntry = { ...part, ...meta, svgPath: '', normalizedViewBox: part.viewBox.join(' '), anchorPoints: null }
-        if (isTauri()) await updateUserPart(await openDatabase(), entry)
+        if (hasStorage()) await updateUserPart(await openDatabase(), entry)
         const saved = { ...part, ...meta }
         addCatalogPart(saved); onSaved(saved)
         return
@@ -103,7 +102,7 @@ export function PartFormDialog({ part, defaultPartType, onClose, onSaved }: { pa
       if (picking && kind) geometry = withPoints(geometry, normalizePlaced(kind, Object.fromEntries(kind.points.map((p, i) => [p.key, placed[i]]))))
       const entry: CatalogEntry = { id: nextPartId(partType), ...meta, side: paired.has(partType) ? 'left' : null, svgPath: '', normalizedViewBox: svg.viewBox.join(' '), anchorPoints: null }
       const source = partSvg({ viewBox: svg.viewBox, geometry }), saved = definePart(entry, source)
-      if (isTauri()) await addUserPart(await openDatabase(), entry, source)
+      if (hasStorage()) await addUserPart(await openDatabase(), entry, source)
       addCatalogPart(saved); onSaved(saved)
     } catch (e) { setError(`保存できませんでした。${e instanceof Error ? e.message : String(e)}`) }
     finally { setBusy(false) }

@@ -8,7 +8,7 @@ import { parseCharacter, uid } from '@/core/character'
 import type { Character } from '@/core/character'
 import { place, transformAttr } from '@/core/render'
 import { faceTemplate } from '@/core/template'
-import { openDatabase } from '@/storage/db'
+import { hasStorage, openDatabase } from '@/storage/db'
 import { deleteCharacter, listCharacters, loadCharacter } from '@/storage/characters'
 import type { CharacterSummary } from '@/storage/characters'
 import { lookupFor } from '@/store/creator'
@@ -26,7 +26,7 @@ function Preview({ character }: { character: Character }) {
 
 export function ProjectsPage() {
   const navigate = useNavigate()
-  const [cards, setCards] = useState<Card[] | null>(isTauri() ? null : [])
+  const [cards, setCards] = useState<Card[] | null>(hasStorage() ? null : [])
   const [error, setError] = useState<string | null>(null)
 
   const refresh = async () => {
@@ -39,7 +39,9 @@ export function ProjectsPage() {
       })))
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setCards([]) }
   }
-  useEffect(() => { if (isTauri()) void refresh() }, [])
+  useEffect(() => { if (hasStorage()) void refresh() }, [])
+  // A phone opening the web version gets the phone screens.
+  useEffect(() => { if (!isTauri() && window.matchMedia?.('(max-width: 640px)').matches) navigate('/m', { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const remove = async (c: Card) => {
     if (!await confirmDanger(`「${c.name}」を削除しますか？元に戻せません。`, '削除の確認')) return
@@ -58,7 +60,7 @@ export function ProjectsPage() {
       </header>
       <main className="mx-auto max-w-5xl px-6 py-8">
         <h1 className="mb-6 text-lg font-semibold">プロジェクト</h1>
-        {!isTauri() && <p className="mb-4 text-xs text-muted-foreground">ブラウザで開いているため、キャラクターは保存されません。保存するにはデスクトップアプリ（pnpm tauri dev）で開いてください。</p>}
+        {!hasStorage() && <p className="mb-4 text-xs text-muted-foreground">この環境では保存できないため、キャラクターは保存されません。</p>}
         {error && <p className="mb-4 text-xs text-destructive">一覧の読み込みに失敗しました。{error}</p>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
           <button onClick={() => navigate(`/chara-creator/${uid()}`)} className="flex aspect-[4/5] flex-col items-center justify-center gap-2 border border-dashed text-sm text-muted-foreground hover:bg-muted">

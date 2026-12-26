@@ -27,7 +27,8 @@ export interface Character { version: 1; template: 'face'; layers: Layer[]; cust
 
 export const identity = (): Transform => ({ x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 })
 export const emptyCharacter = (): Character => ({ version: 1, template: 'face', layers: [], customParts: [] })
-export const uid = () => crypto.randomUUID()
+// randomUUID exists only in secure contexts; a phone opening the dev server over the LAN is not one.
+export const uid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16))
 
 const slotRank = new Map<string, number>(faceTemplate.slots.map((s, i) => [s.slot, i]))
 /** Template slots in template order, then free layers in the order they were added. */

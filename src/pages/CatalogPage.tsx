@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { isTauri } from '@tauri-apps/api/core'
 import { ChevronLeft, Pencil, Plus, Search, Spline, Trash2, UserPlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Thumbnail } from '@/components/Vector'
@@ -11,7 +10,7 @@ import type { PartDefinition } from '@/core/part'
 import { readPoints } from '@/core/shape'
 import { deleteUserPart } from '@/storage/catalog'
 import { listCharacters, loadCharacter } from '@/storage/characters'
-import { openDatabase } from '@/storage/db'
+import { hasStorage, openDatabase } from '@/storage/db'
 import { catalogParts, isUserPart, removeCatalogPart, useCreator } from '@/store/creator'
 import { confirmDanger } from '@/lib/confirm'
 import { cn } from '@/lib/utils'
@@ -22,7 +21,7 @@ type Tab = 'all' | string
 async function usersOf(partId: string): Promise<string[]> {
   const names = new Set<string>(), open = useCreator.getState()
   if (open.charaId && open.character.layers.some(l => l.partId === partId)) names.add(open.name.trim() || '名称未設定')
-  if (isTauri()) {
+  if (hasStorage()) {
     const db = await openDatabase()
     for (const c of await listCharacters(db)) {
       if (c.id === open.charaId) continue
@@ -54,7 +53,7 @@ export function CatalogPage() {
     const note = users.length ? `\n\n${users.map(n => `「${n}」`).join('')}で使われています。削除すると、そのキャラクターからこのパーツが消えます。` : ''
     if (!await confirmDanger(`「${p.label}」を図鑑から削除しますか？元に戻せません。${note}`, 'パーツの削除')) return
     try {
-      if (isTauri()) await deleteUserPart(await openDatabase(), p.id)
+      if (hasStorage()) await deleteUserPart(await openDatabase(), p.id)
       removeCatalogPart(p.id); setSelectedId(null); setMessage(`「${p.label}」を削除しました。`); refresh(n => n + 1)
     } catch (e) { setMessage(`削除できませんでした。${e instanceof Error ? e.message : String(e)}`) }
   }
@@ -119,7 +118,7 @@ export function CatalogPage() {
         </aside>
       </main>
       {form && <PartFormDialog part={form === 'new' ? undefined : form} defaultPartType={tab === 'all' ? 'eye' : tab} onClose={() => setForm(null)}
-        onSaved={p => { setForm(null); setSelectedId(p.id); setTab(p.partType); setQuery(''); setMessage(form === 'new' ? `「${p.label}」を登録しました。${isTauri() ? '' : 'ブラウザでは、再読み込みすると消えます。'}` : `「${p.label}」の情報を保存しました。`); refresh(n => n + 1) }} />}
+        onSaved={p => { setForm(null); setSelectedId(p.id); setTab(p.partType); setQuery(''); setMessage(form === 'new' ? `「${p.label}」を登録しました。${hasStorage() ? '' : 'ブラウザでは、再読み込みすると消えます。'}` : `「${p.label}」の情報を保存しました。`); refresh(n => n + 1) }} />}
     </div>
   )
 }

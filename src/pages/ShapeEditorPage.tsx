@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { isTauri } from '@tauri-apps/api/core'
 import { BookPlus, Check, ChevronLeft, CircleDot, Redo2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Part, Thumbnail } from '@/components/Vector'
@@ -14,7 +13,7 @@ import type { CatalogEntry } from '@/core/part'
 import { place, transformAttr } from '@/core/render'
 import { applyShape, isEmptyShape, movePoint, readPoints, shapeKinds, shapedPoints } from '@/core/shape'
 import { addUserPart } from '@/storage/catalog'
-import { openDatabase } from '@/storage/db'
+import { hasStorage, openDatabase } from '@/storage/db'
 import { persistCreator } from '@/storage/persist'
 import { addCatalogPart, catalogParts, lookupFor, nextPartId, useCreator } from '@/store/creator'
 import { useShape } from '@/store/shape'
@@ -70,7 +69,7 @@ export function ShapeEditorPage() {
   const apply = async () => {
     if (!layer) return
     update(layer.id, { shape: isEmptyShape(shape) ? undefined : shape })
-    try { if (isTauri()) await persistCreator() } catch { setMessage('キャラクターの保存に失敗しました。もう一度お試しください。'); return }
+    try { if (hasStorage()) await persistCreator() } catch { setMessage('キャラクターの保存に失敗しました。もう一度お試しください。'); return }
     navigate(`/chara-creator/${chara}`)
   }
 
@@ -82,9 +81,9 @@ export function ShapeEditorPage() {
     const entry: CatalogEntry = { id, label: name, category: categoryOf(partType), partType, side: kind.sides ? 'left' : null, difficulty, desc: '', impressions: [], tags: [], svgPath: '', normalizedViewBox: part.viewBox.join(' '), anchorPoints: null }
     try {
       const svg = partSvg({ viewBox: part.viewBox, geometry: withPartType(applyShape(part.geometry, shape), partType, !!kind.sides) }), defined = definePart(entry, svg)
-      if (isTauri()) await addUserPart(await openDatabase(), entry, svg)
+      if (hasStorage()) await addUserPart(await openDatabase(), entry, svg)
       addCatalogPart(defined)
-      setLabel(null); setMessage(`「${name}」を図鑑に登録しました。${isTauri() ? '' : 'ブラウザでは、再読み込みすると消えます。'}`)
+      setLabel(null); setMessage(`「${name}」を図鑑に登録しました。${hasStorage() ? '' : 'ブラウザでは、再読み込みすると消えます。'}`)
     } catch (e) { setMessage(`登録に失敗しました。${e instanceof Error ? e.message : String(e)}`) }
     finally { setBusy(false) }
   }

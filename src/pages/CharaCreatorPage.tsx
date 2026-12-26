@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { isTauri } from '@tauri-apps/api/core'
 import { Check, TriangleAlert, X } from 'lucide-react'
 import { CategoryRail } from '@/components/editor/CategoryRail'
 import { PartsPanel } from '@/components/editor/PartsPanel'
@@ -11,7 +10,7 @@ import type { SaveState } from '@/components/editor/TopBar'
 import { emptyCharacter, parseCharacter } from '@/core/character'
 import { place, toAbsolute } from '@/core/render'
 import { exportPng, exportSvg } from '@/core/export'
-import { openDatabase } from '@/storage/db'
+import { hasStorage, openDatabase } from '@/storage/db'
 import { persistCreator as persist } from '@/storage/persist'
 import { loadCharacter } from '@/storage/characters'
 import { faceTemplate } from '@/core/template'
@@ -23,7 +22,7 @@ export function CharaCreatorPage() {
   const { charaId } = useParams()
   const [params, setParams] = useSearchParams()
   const [ready, setReady] = useState(false)
-  const [saveState, setSaveState] = useState<SaveState>(isTauri() ? 'saved' : 'memory')
+  const [saveState, setSaveState] = useState<SaveState>(hasStorage() ? 'saved' : 'memory')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const notify = (text: string, error?: boolean) => setMessage({ text, error })
 
@@ -34,7 +33,7 @@ export function CharaCreatorPage() {
     setReady(false)
     void (async () => {
       let name = '', character = emptyCharacter()
-      if (isTauri()) {
+      if (hasStorage()) {
         try { const rec = await loadCharacter(await openDatabase(), charaId!); if (rec) { name = rec.name; character = parseCharacter(rec.data) } }
         catch (e) { notify(`読み込みに失敗しました。${e instanceof Error ? e.message : ''}`, true) }
       }
@@ -55,7 +54,7 @@ export function CharaCreatorPage() {
 
   // Autosave: every change is written to SQLite shortly after editing pauses, and flushed when leaving the screen.
   useEffect(() => {
-    if (!ready || !isTauri()) return
+    if (!ready || !hasStorage()) return
     let timer: ReturnType<typeof setTimeout> | undefined, pending = false
     const flush = async () => {
       pending = false; setSaveState('saving')
