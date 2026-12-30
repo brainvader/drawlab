@@ -29,3 +29,9 @@ storybook-static
 # Miscellaneous
 code.patch
 script.sh
+# Sync server
+.wrangler/
+.dev.vars
+server/target/
+server/build/
+server/.tools/

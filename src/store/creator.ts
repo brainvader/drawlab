@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import catalog from '@/data/parts-catalog.json'
 import { bundledParts } from '@/core/part'
 import type { CatalogEntry, PartDefinition } from '@/core/part'
-import { addFreeLayer, emptyCharacter, removeLayer, reorderFree, setSlotPart, updateLayer } from '@/core/character'
+import { addFreeLayer, emptyCharacter, removeLayer, reorderFree, setSlotPart, updateLayer, uid } from '@/core/character'
 import type { Character, CustomPart, Layer, Transform } from '@/core/character'
 import type { PartLookup } from '@/core/render'
 import type { Slot } from '@/core/template'
@@ -27,11 +27,8 @@ export function removeCatalogPart(id: string) {
   catalogById.delete(id); userParts.delete(id)
 }
 
-/** Registered parts are numbered "<partType>-u0001" so they never collide with parts bundled in a later version. */
-export function nextPartId(partType: string) {
-  const prefix = `${partType}-u`, used = catalogParts.map(p => p.id.startsWith(prefix) ? Number(p.id.slice(prefix.length)) || 0 : 0)
-  return `${prefix}${String(Math.max(0, ...used) + 1).padStart(4, '0')}`
-}
+/** Registered parts are named "<partType>-u<random>": never the name of a bundled part, nor of one registered on another device. */
+export const nextPartId = (partType: string) => `${partType}-u${uid().slice(0, 8)}`
 export const lookupFor = (c: Character): PartLookup => id => catalogById.get(id) ?? c.customParts.find(p => p.id === id)
 
 export type RailItem = Slot | 'free'

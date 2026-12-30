@@ -52,4 +52,10 @@ export async function deleteUserPart(db: Sql, id: string): Promise<void> {
   await db.execute('DELETE FROM parts WHERE id = ? AND svg IS NOT NULL', [id])
 }
 
+/** Stores a part registered on another device, replacing this device's copy. A bundled part is never replaced. */
+export async function putUserPart(db: Sql, e: CatalogEntry, svg: string): Promise<void> {
+  await db.execute('DELETE FROM parts WHERE id = ? AND svg IS NOT NULL', [e.id])
+  if (!(await db.select('SELECT id FROM parts WHERE id = ?', [e.id])).length) await insertPart(db, e, svg)
+}
+
 export const addUserPart = (db: Sql, entry: CatalogEntry, svg: string): Promise<void> => insertPart(db, entry, svg)

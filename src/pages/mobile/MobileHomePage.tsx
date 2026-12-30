@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Dices, Monitor, Plus, Trash2 } from 'lucide-react'
 import { FaceView, faceArea } from '@/components/FaceView'
+import { SyncButton } from '@/components/SyncButton'
 import { parseCharacter, uid } from '@/core/character'
 import type { Character } from '@/core/character'
 import { confirmDanger } from '@/lib/confirm'
@@ -43,7 +44,7 @@ export function MobileHomePage() {
           <Plus className="size-7" /><span className="text-sm">白紙から</span>
         </button>
       </div>
-      <h2 className="px-4 pb-2 text-xs text-muted-foreground">保存した顔</h2>
+      <div className="flex items-center justify-between pr-2 pb-2 pl-4"><h2 className="shrink-0 text-xs text-muted-foreground">保存した顔</h2><SyncButton onSynced={refresh} /></div>
       <div className="grid grid-cols-2 gap-3 px-4">
         {cards?.map(c => (
           <div key={c.id} className="relative border">

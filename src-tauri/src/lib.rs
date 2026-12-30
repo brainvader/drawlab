@@ -1,3 +1,5 @@
+mod sync;
+
 use tauri_plugin_sql::{Migration, MigrationKind};
 
 /// Must match the connection string the frontend passes to `Database.load`.
@@ -23,6 +25,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("migrations/0003_sachi.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "track changes to sync",
+            sql: include_str!("migrations/0004_sync.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -37,6 +45,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![sync::sync_ready, sync::sync_configure, sync::sync_post])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

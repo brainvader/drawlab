@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { isTauri } from '@tauri-apps/api/core'
 import { BookOpen, Plus, Spline, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SyncButton } from '@/components/SyncButton'
 import { Part } from '@/components/Vector'
 import { parseCharacter, uid } from '@/core/character'
 import type { Character } from '@/core/character'
@@ -54,6 +55,7 @@ export function ProjectsPage() {
       <header className="flex h-14 items-center gap-4 border-b px-6">
         <span className="font-[Playfair_Display_Variable] text-xl font-semibold">DrawLab</span>
         <nav className="ml-auto flex gap-1">
+          <SyncButton onSynced={refresh} />
           <Button asChild variant="ghost" size="sm"><Link to="/catalog"><BookOpen />パーツ図鑑</Link></Button>
           <Button asChild variant="ghost" size="sm"><Link to="/shape-editor"><Spline />シェイプエディター</Link></Button>
         </nav>

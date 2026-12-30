@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "drawlab",
+  "main": "server/build/index.js",
+  "build": { "command": "node scripts/build-server.mjs", "watch_dir": "server/src" },
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // ALLOWED_EMAILS (comma separated) is a secret: this repository is public.
+  // ACCESS_AUD, SERVICE_CLIENT_IDS and database_id are filled in when the site is first published. Until then every request is refused.
+  "vars": {
+    "ORIGIN": "https://drawlab.anykaku.com",
+    "ACCESS_TEAM_DOMAIN": "https://anykaku.cloudflareaccess.com",
+    "ACCESS_AUD": "",
+    "SERVICE_CLIENT_IDS": ""
+  },
+  "routes": [{ "pattern": "drawlab.anykaku.com", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "drawlab",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "server/migrations"
+    }
+  ]
+}

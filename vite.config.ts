@@ -24,6 +24,8 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // The sync server, when `pnpm dev:api` is running.
+    proxy: { "/api": "http://127.0.0.1:8787" },
     host: host || false,
     hmr: host
       ? {
@@ -33,7 +35,7 @@ export default defineConfig({
       }
       : undefined,
     watch: {
-      ignored: ["**/src-tauri/**"],
+      ignored: ["**/src-tauri/**", "**/server/**", "**/.wrangler/**"],
     },
   },
 });
