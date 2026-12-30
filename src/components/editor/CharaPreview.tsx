@@ -150,7 +150,7 @@ export function CharaPreview() {
   return (
     <div ref={host} className="relative min-h-0 min-w-0 overflow-hidden bg-muted/40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
       <svg ref={svg} aria-label="キャラクターのプレビュー" className={`absolute inset-0 size-full touch-none select-none ${hand || space ? 'cursor-grab' : ''}`} viewBox={`0 0 ${size.w} ${size.h}`}
-        onPointerDown={e => start(e)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+        onPointerDown={e => start(e)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onContextMenu={e => e.preventDefault()}>
         <defs><pattern id="editor-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--border)" strokeWidth=".7" /></pattern></defs>
         <g ref={world} transform={`translate(${size.w / 2 + pan.x} ${size.h / 2 + pan.y}) scale(${zoom}) translate(${-W / 2} ${-H / 2})`}>
           <rect width={W} height={H} fill="white" stroke="var(--border)" vectorEffect="non-scaling-stroke" />

@@ -112,7 +112,7 @@ export function MobileCreatorPage() {
       </header>
       <div className="relative min-h-0 flex-1 bg-muted/30">
         <FaceView ref={svg} character={s.character} scope="m-edit" viewBox={faceArea} aria-label="顔" className="size-full touch-none"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()} />
         {layer && <p className="pointer-events-none absolute bottom-1 left-0 w-full text-center text-[10px] text-muted-foreground">指1本で{slotSpec(active).label}を動かす・2本で大きさと傾き</p>}
       </div>
       <div className="shrink-0 border-t">

@@ -40,7 +40,7 @@ export function ShapeCanvas({ part, kind, base, color, showPoints }: { part: Par
 
   return (
     <svg aria-label="シェイプのプレビュー" viewBox={`${-pad} ${-pad} ${width + pad * 2} ${h + pad * 2}`} className="min-h-0 w-full flex-1 touch-none border bg-white select-none"
-      onPointerDown={() => select(null)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      onPointerDown={() => select(null)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onContextMenu={e => e.preventDefault()}>
       {paired && <>
         <line x1={w} x2={w} y1={-pad} y2={h + pad} stroke="var(--border)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         <g transform={`translate(${right ? w : w * 2} 0) scale(-1 1)`}><Part part={shown} scope="shape-mirror" /></g>

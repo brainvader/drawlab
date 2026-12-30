@@ -39,7 +39,7 @@ export function PointPicker({ kind, viewBox, geometry, placed, onChange }: { kin
         {kind.symmetric && '左右どちら側に置いてもかまいません。'}
         {!!placed.length && '置いた点はドラッグで動かせます。'}
       </p>
-      <svg aria-label="制御点を置く" viewBox={`${x - pad} ${y - pad} ${w + pad * 2} ${h + pad * 2}`} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      <svg aria-label="制御点を置く" viewBox={`${x - pad} ${y - pad} ${w + pad * 2} ${h + pad * 2}`} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onContextMenu={e => e.preventDefault()}
         className={`h-48 w-full touch-none select-none border bg-muted/40 ${next ? 'cursor-crosshair' : ''}`}>
         <g transform={`translate(${x} ${y})`}><Part part={{ viewBox, geometry }} scope="point-picker" /></g>
         <g ref={layer}>
