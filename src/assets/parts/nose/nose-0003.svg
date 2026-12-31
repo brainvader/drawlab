@@ -1,5 +1,5 @@
 <svg viewBox="0 0 32 34" xmlns="http://www.w3.org/2000/svg">
   <g data-part="nose">
-    <path data-role="nose" d="M18 5C16 12 12 18 10 22C13 25 17 25 21 24" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <path data-role="nose" data-point-nose-left="10,22" data-point-nose-right="21,24" data-point-nose-tip="15.1,24.5" data-point-nose-bridge="18,5" d="M18 5C16 12 12 18 10 22C13 25 17 25 21 24" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
   </g>
 </svg>

@@ -106,21 +106,21 @@ function mapStep(f: PointMap, p: Point, v: Point): Point {
 
 /**
  * Moves a path through a map that bends. Moving a curve's handles as if they were points on it would turn them by
- * different amounts and leave a corner where two curves met smoothly, so curves are cut short and each handle follows
+ * different amounts and leave a corner where two curves met smoothly, so curves and lines are cut short and each handle follows
  * the bend at its own end.
  */
 export function bendPath(d: string, f: PointMap, pieces = 4): string {
   let cur: Point = [0, 0], start = cur
   const out: string[] = []
   for (const { cmd, points } of parsePath(d)) {
-    if (cmd !== 'C' && cmd !== 'Q') {
+    if (cmd === 'M' || cmd === 'Z') {
       out.push(cmd + points.map(p => formatPoint(f(p))).join(' '))
       cur = points[0] ?? start
       if (cmd === 'M') start = cur
       continue
     }
     const end = points[points.length - 1]
-    let rest: Point[] = cmd === 'C' ? [cur, ...points] : [cur, mix(cur, points[0], 2 / 3), mix(end, points[0], 2 / 3), end]
+    let rest: Point[] = cmd === 'C' ? [cur, ...points] : cmd === 'L' ? [cur, mix(cur, end, 1 / 3), mix(cur, end, 2 / 3), end] : [cur, mix(cur, points[0], 2 / 3), mix(end, points[0], 2 / 3), end]
     for (let left = pieces; left > 0; left--) {
       const t = 1 / left, [a, b, c, e] = rest, ab = mix(a, b, t), bc = mix(b, c, t), ce = mix(c, e, t), abc = mix(ab, bc, t), bce = mix(bc, ce, t), cut = mix(abc, bce, t)
       const A = f(a), B = f(cut), u = mapStep(f, a, [ab[0] - a[0], ab[1] - a[1]]), v = mapStep(f, cut, [abc[0] - cut[0], abc[1] - cut[1]])

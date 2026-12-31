@@ -18,7 +18,7 @@ import { addCatalogPart, nextPartId } from '@/store/creator'
 const words = (s: string) => s.split(/[\s,、，]+/).map(w => w.trim()).filter(Boolean)
 const paired = new Set(['eye', 'eyebrow'])
 // Eyes need lids, iris and pupil marked in the SVG itself (docs/ContextMap.eye.html), so only these get points by clicking.
-const pickable = new Set(['eyebrow', 'outline'])
+const pickable = new Set(['eyebrow', 'outline', 'nose', 'mouth'])
 
 /** The SVG's group naming its part type, or a new one wrapping the whole drawing. */
 function wrap(geometry: VectorNode[], partType: string): VectorNode[] {
@@ -70,7 +70,7 @@ export function PartFormDialog({ part, defaultPartType, onClose, onSaved }: { pa
   const kind = kindFor(partType)
   // A new drawing of a reshapable part without its control points: they are placed by clicking.
   const picking = !part && !!svg && !!kind && pickable.has(partType) && !readPoints(wrap(svg.geometry, partType))
-  const pickedAll = !picking || placed.length === kind!.points.length
+  const pickedAll = !picking || placed.length >= kind.points.filter(p => !p.optional).length
 
   const pick = async (f?: File) => {
     if (!f) return
@@ -99,7 +99,7 @@ export function PartFormDialog({ part, defaultPartType, onClose, onSaved }: { pa
       if (!svg) return
       // A plain SVG gets wrapped in the group that names its part type; drawn-for-one-side parts are stored as the left one.
       let geometry = wrap(svg.geometry, partType)
-      if (picking && kind) geometry = withPoints(geometry, normalizePlaced(kind, Object.fromEntries(kind.points.map((p, i) => [p.key, placed[i]]))))
+      if (picking && kind) geometry = withPoints(geometry, normalizePlaced(kind, Object.fromEntries(placed.map((p, i) => [kind.points[i].key, p]))))
       const entry: CatalogEntry = { id: nextPartId(partType), ...meta, side: paired.has(partType) ? 'left' : null, svgPath: '', normalizedViewBox: svg.viewBox.join(' '), anchorPoints: null }
       const source = partSvg({ viewBox: svg.viewBox, geometry }), saved = definePart(entry, source)
       if (hasStorage()) await addUserPart(await openDatabase(), entry, source)

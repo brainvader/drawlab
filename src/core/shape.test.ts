@@ -9,6 +9,9 @@ import { mapPath } from './path'
 import { place } from './render'
 import { applyShape, openness, readPoints, setOpenness, emptyShape } from './shape'
 import brow0001 from '../assets/parts/eyebrow/eyebrow-0001.svg?raw'
+import mouth0001 from '../assets/parts/mouth/mouth-0001.svg?raw'
+import mouth0003 from '../assets/parts/mouth/mouth-0003.svg?raw'
+import nose0003 from '../assets/parts/nose/nose-0003.svg?raw'
 import outline0001 from '../assets/parts/outline/outline-0001.svg?raw'
 
 const eye = importSvg(eye0001), base = readPoints(eye.geometry)!.points
@@ -66,6 +69,29 @@ describe('目の向きを顔に合わせる', () => {
   it('目頭が左にある目は、画面左では反転して目頭が鼻側に来る', () => {
     const [left, right] = place(setSlotPart(emptyCharacter(), 'eye', 'e'), () => importSvg(eye0003))
     expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])
+  })
+})
+
+describe('鼻と口の制御点を動かして形を変える', () => {
+  const moved = (svg: string, points: Record<string, [number, number]>) => {
+    const { geometry } = importSvg(svg), out = applyShape(geometry, { points }), d = walk(out).find(n => n.attributes.d)!.attributes.d
+    return { geometry: out, ends: [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)(?= [CZ]|$)/g)].map(m => [Number(m[1]), Number(m[2])]) }
+  }
+  const near = (ends: number[][], [x, y]: [number, number]) => Math.min(...ends.map(p => Math.hypot(p[0] - x, p[1] - y)))
+
+  it('一本線の口も、口角と中央を動かした先を通る曲線になる', () => {
+    const { geometry, ends } = moved(mouth0001, { 'mouth-left': [-4, -3], 'mouth-right': [2, 1], 'mouth-center': [5, 8] })
+    for (const p of [[8, 17], [70, 21], [45, 28]] as [number, number][]) expect(near(ends, p)).toBeLessThan(.01)
+    expect(readPoints(geometry)!.points['mouth-center']).toEqual([45, 28])
+  })
+  it('下の線がある口だけ、開き具合を変えられる', () => {
+    expect(readPoints(importSvg(mouth0001).geometry)!.kind.points.map(p => p.key)).not.toContain('mouth-lower')
+    const { ends } = moved(mouth0003, { 'mouth-lower': [0, 6] })
+    expect(near(ends, [40, 44])).toBeLessThan(.01); expect(near(ends, [15, 11])).toBeLessThan(.01)
+  })
+  it('鼻筋のある鼻は、鼻先を動かさずに鼻筋だけ伸ばせる', () => {
+    const { ends } = moved(nose0003, { 'nose-bridge': [0, -8] })
+    expect(near(ends, [18, -3])).toBeLessThan(.01); expect(near(ends, [10, 22])).toBeLessThan(.01); expect(near(ends, [21, 24])).toBeLessThan(.01)
   })
 })
 

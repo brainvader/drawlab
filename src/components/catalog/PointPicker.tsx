@@ -35,7 +35,7 @@ export function PointPicker({ kind, viewBox, geometry, placed, onChange }: { kin
   return (
     <div className="flex flex-col gap-1">
       <p className="text-[11px] leading-5">
-        {next ? <>制御点を置きます。<b className="text-violet-700">「{next.label}」</b>をクリックしてください（{placed.length + 1} / {kind.points.length}）。</> : <>制御点をすべて置きました。</>}
+        {next ? <>制御点を置きます。<b className="text-violet-700">「{next.label}」</b>をクリックしてください（{placed.length + 1} / {kind.points.length}）。{next.optional && 'この絵にない場合は、置かずに登録できます。'}</> : <>制御点をすべて置きました。</>}
         {kind.symmetric && '左右どちら側に置いてもかまいません。'}
         {!!placed.length && '置いた点はドラッグで動かせます。'}
       </p>

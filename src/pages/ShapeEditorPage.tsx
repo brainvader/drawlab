@@ -126,7 +126,7 @@ export function ShapeEditorPage() {
               </svg>
             </> : <>
               <nav aria-label="部位" className="mb-3 flex gap-1">
-                {shapeKinds.map(k => { const first = reshapable.find(p => p.partType === k.partType); return <button key={k.partType} disabled={!first} aria-current={k === kind} onClick={() => first && setParams({ part: first.id })} className={cn('flex-1 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40', k === kind && 'bg-secondary font-semibold text-foreground')}>{k.label}</button> })}
+                {shapeKinds.map(k => { const first = reshapable.find(p => p.partType === k.partType); return <button key={k.partType} disabled={!first} aria-current={k.partType === kind?.partType} onClick={() => first && setParams({ part: first.id })} className={cn('flex-1 py-1 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40', k.partType === kind?.partType && 'bg-secondary font-semibold text-foreground')}>{k.label}</button> })}
               </nav>
               <h2 className="mb-2 text-[11px] font-semibold text-muted-foreground">元にする{kind?.label ?? 'パーツ'}</h2>
               <div className="flex flex-col gap-2">

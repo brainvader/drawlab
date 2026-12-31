@@ -42,8 +42,8 @@ export function CharaPreview() {
     if (!copies.length) return
     const xs = copies.flatMap(p => [p.abs.x, p.abs.x + p.part.viewBox[2] * p.abs.scaleX]), ys = copies.flatMap(p => [p.abs.y, p.abs.y + p.part.viewBox[3] * p.abs.scaleY])
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-    // Twice the part's size and at most 2.5x, so the rest of the face stays in view around it.
-    const z = Math.max(.1, Math.min(2.5, size.w / Math.max(1, (x1 - x0) * 2), size.h / Math.max(1, (y1 - y0) * 2)))
+    // Twice the part's size, so the parts around it stay in view; a nose is too small for its points at less than 4x.
+    const z = Math.max(.1, Math.min(4, size.w / Math.max(1, (x1 - x0) * 2), size.h / Math.max(1, (y1 - y0) * 2)))
     viewBefore.current ??= { zoom, pan }
     setZoom(z); setPan({ x: -((x0 + x1) / 2 - W / 2) * z, y: -((y0 + y1) / 2 - H / 2) * z })
   }, [shaping]) // eslint-disable-line react-hooks/exhaustive-deps

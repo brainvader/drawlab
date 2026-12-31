@@ -12,10 +12,10 @@ export const shapeRatios: ShapeRatio[] = ['iris', 'pupil', 'upper', 'lower', 'we
 export const emptyShape = (): Shape => ({ points: {} })
 export const isEmptyShape = (s: Shape) => Object.values(s.points).every(([x, y]) => !x && !y) && shapeRatios.every(k => (s[k] ?? 1) === 1)
 
-export interface PointSpec { key: string; label: string; /** On the symmetry axis: moves only up and down. */ axis?: boolean }
+export interface PointSpec { key: string; label: string; /** On the symmetry axis: moves only up and down. */ axis?: boolean; /** Only some drawings have it, such as the lower lip of an open mouth. These come last. */ optional?: boolean }
 export interface SliderSpec { id: string; label: string; min: number; max: number; step: number; get: (s: Shape) => number; set: (s: Shape, v: number) => Shape; text?: (v: number) => string }
 export interface ShapeKind {
-  partType: 'eye' | 'eyebrow' | 'outline'
+  partType: 'eye' | 'eyebrow' | 'outline' | 'nose' | 'mouth'
   label: string
   points: PointSpec[]
   /** The points are on the viewer's left half; the right half mirrors them about the axis points. */
@@ -218,14 +218,100 @@ const outline: ShapeKind = {
   ],
 }
 
+// ── Nose and mouth ─────────────────────────────────────────────────────────
+
+/** Moves two points apart by the same amount each. */
+function spread(left: string, right: string, id: string, label: string, range: number): SliderSpec {
+  return {
+    id, label, min: -range, max: range, step: range / 100,
+    get: s => ((s.points[right]?.[0] ?? 0) - (s.points[left]?.[0] ?? 0)) / 2,
+    set: (s, v) => {
+      const l = s.points[left] ?? [0, 0], r = s.points[right] ?? [0, 0], d = v - (r[0] - l[0]) / 2
+      return { ...s, points: { ...s.points, [left]: [l[0] - d, l[1]], [right]: [r[0] + d, r[1]] } }
+    },
+  }
+}
+const noseWidth = (p: Points) => Math.abs(p['nose-right'][0] - p['nose-left'][0])
+const noseShape = (p: Points, wing: number, tip: number, bridge: number): Shape => {
+  const w = noseWidth(p)
+  return { points: { 'nose-left': [-wing * w, 0], 'nose-right': [wing * w, 0], 'nose-tip': [0, tip * w], ...p['nose-bridge'] && { 'nose-bridge': [0, bridge * w] as Point } } }
+}
+
+const nose: ShapeKind = {
+  partType: 'nose', label: '鼻',
+  points: [{ key: 'nose-left', label: '左の小鼻' }, { key: 'nose-right', label: '右の小鼻' }, { key: 'nose-tip', label: '鼻先' }, { key: 'nose-bridge', label: '鼻筋の上', optional: true }],
+  sliders: (base, box) => [
+    spread('nose-left', 'nose-right', 'width', '小鼻の幅', box[2] * .2),
+    pointSlider(() => nose, base, box, 'tip-y', '鼻先の高さ', 'nose-tip', 1, -1, box[3] * .25),
+    ...base['nose-bridge'] ? [pointSlider(() => nose, base, box, 'bridge-y', '鼻筋の長さ', 'nose-bridge', 1, -1, box[3] * .4)] : [],
+    ratioSlider('weight', '線の太さ'),
+  ],
+  presets: [
+    { id: 'base', label: '元の形', shape: emptyShape },
+    { id: 'wide', label: '広い鼻', shape: p => noseShape(p, .2, 0, 0) },
+    { id: 'narrow', label: '細い鼻', shape: p => noseShape(p, -.15, .1, -.3) },
+    { id: 'long', label: '長い鼻', shape: p => noseShape(p, 0, .25, -.6) },
+    { id: 'short', label: '低い鼻', shape: p => noseShape(p, .05, -.15, .5) },
+  ],
+}
+
+const mouthShape = (corner: number, corners: number, center: number) => (_: Points, [, , w, h]: ViewBox): Shape =>
+  ({ points: { 'mouth-left': [-corner * w, corners * h], 'mouth-right': [corner * w, corners * h], 'mouth-center': [0, center * h] } })
+
+const mouth: ShapeKind = {
+  partType: 'mouth', label: '口',
+  points: [{ key: 'mouth-left', label: '左の口角' }, { key: 'mouth-right', label: '右の口角' }, { key: 'mouth-center', label: '口の中央' }, { key: 'mouth-lower', label: '下の線の中央', optional: true }],
+  sliders: (base, box) => {
+    const r = box[3] * .3
+    return [
+      spread('mouth-left', 'mouth-right', 'width', '口の幅', box[2] * .2),
+      {
+        id: 'corners', label: '口角の高さ', min: -r, max: r, step: r / 100,
+        get: s => -((s.points['mouth-left']?.[1] ?? 0) + (s.points['mouth-right']?.[1] ?? 0)) / 2,
+        set: (s, v) => {
+          const L = s.points['mouth-left'] ?? [0, 0], R = s.points['mouth-right'] ?? [0, 0], d = v + (L[1] + R[1]) / 2
+          return { ...s, points: { ...s.points, 'mouth-left': [L[0], L[1] - d], 'mouth-right': [R[0], R[1] - d] } }
+        },
+      },
+      pointSlider(() => mouth, base, box, 'center-y', '中央の高さ', 'mouth-center', 1, -1, r),
+      ...base['mouth-lower'] ? [pointSlider(() => mouth, base, box, 'lower-y', '口の開き', 'mouth-lower', 1, 1, r)] : [],
+      ratioSlider('weight', '線の太さ'),
+    ]
+  },
+  presets: [
+    { id: 'base', label: '元の形', shape: emptyShape },
+    { id: 'wide', label: '大きい口', shape: mouthShape(.1, 0, 0) },
+    { id: 'small', label: '小さい口', shape: mouthShape(-.14, 0, 0) },
+    { id: 'up', label: '口角上げ', shape: mouthShape(0, -.12, .06) },
+    { id: 'down', label: '口角下げ', shape: mouthShape(0, .12, -.06) },
+  ],
+}
+
+/**
+ * A mouth drawn as one line has its points along that line, too flat for a spline over the plane. The line slides
+ * between its corners so the center point stays on it, and bends along a parabola.
+ */
+function lineMap(from: Points, to: Points): PointMap {
+  const [l, r, c] = ['mouth-left', 'mouth-right', 'mouth-center'].map(k => from[k]), [L, R, C] = ['mouth-left', 'mouth-right', 'mouth-center'].map(k => to[k])
+  const inside = (v: number) => Math.max(.1, Math.min(.9, v)), w = r[0] - l[0] || 1, W = R[0] - L[0]
+  const tc = inside((c[0] - l[0]) / w), Tc = Math.abs(W) < 1e-6 ? tc : inside((C[0] - L[0]) / W)
+  // The one-to-one map of 0..1 onto itself taking tc to Tc.
+  const a = Tc * (1 - tc) / (tc * (1 - Tc)), dl = L[1] - l[1], dr = R[1] - r[1], dc = C[1] - c[1]
+  const bow = (dc - dl - (dr - dl) * tc) / (tc * (1 - tc))
+  return ([x, y]) => {
+    const t = Math.max(-.2, Math.min(1.2, (x - l[0]) / w)), inner = Math.max(0, Math.min(1, t)), slid = a * inner / ((a - 1) * inner + 1) + t - inner
+    return [L[0] + slid * W, y + dl + (dr - dl) * t + bow * t * (1 - t)]
+  }
+}
+
 // ── Shared ─────────────────────────────────────────────────────────────────
 
-export const shapeKinds: ShapeKind[] = [eye, eyebrow, outline]
+export const shapeKinds: ShapeKind[] = [eye, eyebrow, outline, nose, mouth]
 export const kindFor = (partType: string | undefined) => shapeKinds.find(k => k.partType === partType)
 
 const partTypeOf = (nodes: VectorNode[]): string | undefined => walk(nodes).find(n => n.attributes['data-part'])?.attributes['data-part']
 
-/** The part's kind and control points, or null unless it has every point its kind needs. */
+/** The part's kind, with the control points this drawing has, or null unless it has every point its kind needs. */
 export function readPoints(geometry: VectorNode[]): { kind: ShapeKind; points: Points } | null {
   const kind = kindFor(partTypeOf(geometry))
   if (!kind) return null
@@ -234,7 +320,8 @@ export function readPoints(geometry: VectorNode[]): { kind: ShapeKind; points: P
     const v = n.attributes[`data-point-${key}`]
     if (v && !found[key]) found[key] = v.split(',').map(Number) as Point
   }
-  return kind.points.every(p => found[p.key]) ? { kind, points: found } : null
+  if (!kind.points.every(p => found[p.key] || p.optional)) return null
+  return { kind: kind.points.every(p => found[p.key]) ? kind : { ...kind, points: kind.points.filter(p => found[p.key]) }, points: found }
 }
 
 /** The x of the symmetry axis of a symmetric part. */
@@ -278,7 +365,7 @@ function applyWarp(kind: ShapeKind, geometry: VectorNode[], from: Points, shape:
   const to = shapedPoints(from, shape), keys = kind.points.map(p => p.key)
   const src = keys.map(k => from[k]), dst = keys.map(k => to[k])
   if (kind.symmetric) { src.push(...mirroredPoints(kind, from, from)); dst.push(...mirroredPoints(kind, from, to)) }
-  const f = thinPlate(src, dst), weight = shape.weight ?? 1
+  const f = kind.partType === 'mouth' && !from['mouth-lower'] ? lineMap(from, to) : thinPlate(src, dst), weight = shape.weight ?? 1
   const visit = (n: VectorNode): VectorNode => {
     if (n.type === 'defs') return n
     const moved = moveElement(n, f, null, true)

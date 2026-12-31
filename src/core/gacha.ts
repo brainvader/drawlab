@@ -35,7 +35,7 @@ export const hairSlots: readonly Slot[] = ['hair_back', 'hair_front']
 /** A random shape for a part: two of its presets mixed at a random ratio. Parts without control points get none. */
 function rollShape(part: GachaPart, random: Random): Shape | undefined {
   const read = readPoints(part.geometry), kind = kindFor(part.partType)
-  if (!read || !kind || read.kind !== kind) return undefined
+  if (!read || !kind || read.kind.partType !== kind.partType) return undefined
   const a = pick(random, kind.presets).shape(read.points, part.viewBox), b = pick(random, kind.presets).shape(read.points, part.viewBox)
   return lerpShape(a, b, random())
 }

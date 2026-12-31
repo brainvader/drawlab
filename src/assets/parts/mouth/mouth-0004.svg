@@ -1,5 +1,5 @@
 <svg viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg">
   <g data-part="mouth">
-    <path data-role="lip-line" d="M17 27Q40 11 63 27" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <path data-role="lip-line" data-point-mouth-left="17,27" data-point-mouth-right="63,27" data-point-mouth-center="40,19" d="M17 27Q40 11 63 27" fill="none" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
   </g>
 </svg>
