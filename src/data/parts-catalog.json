@@ -250,5 +250,47 @@
     "svgPath": "src/assets/parts/mouth/mouth-0005.svg",
     "normalizedViewBox": "0 0 80 40",
     "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "nose-0002",
+    "label": "点の鼻",
+    "category": "鼻",
+    "partType": "nose",
+    "side": null,
+    "difficulty": 1,
+    "desc": "小さな点だけで示す、ひかえめな鼻。",
+    "impressions": ["かわいい"],
+    "tags": ["#仮"],
+    "svgPath": "src/assets/parts/nose/nose-0002.svg",
+    "normalizedViewBox": "0 0 32 34",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "nose-0003",
+    "label": "くの字の鼻",
+    "category": "鼻",
+    "partType": "nose",
+    "side": null,
+    "difficulty": 1,
+    "desc": "鼻筋から鼻先までを「く」の字の線で示す鼻。",
+    "impressions": ["大人っぽい"],
+    "tags": ["#仮"],
+    "svgPath": "src/assets/parts/nose/nose-0003.svg",
+    "normalizedViewBox": "0 0 32 34",
+    "anchorPoints": { "primary": null, "secondary": null }
+  },
+  {
+    "id": "nose-0004",
+    "label": "丸い鼻",
+    "category": "鼻",
+    "partType": "nose",
+    "side": null,
+    "difficulty": 1,
+    "desc": "鼻先の丸みを下向きの弧で示す鼻。",
+    "impressions": ["やさしい"],
+    "tags": ["#仮"],
+    "svgPath": "src/assets/parts/nose/nose-0004.svg",
+    "normalizedViewBox": "0 0 32 34",
+    "anchorPoints": { "primary": null, "secondary": null }
   }
 ]
