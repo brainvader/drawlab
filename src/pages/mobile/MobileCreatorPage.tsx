@@ -3,6 +3,9 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ChevronLeft, Dices, Lock, LockOpen, Redo2, Undo2 } from 'lucide-react'
 import { FaceView, faceArea } from '@/components/FaceView'
+import { ReferenceBar } from '@/components/reference/ReferenceBar'
+import { ReferenceLayer } from '@/components/reference/ReferenceLayer'
+import { useReference } from '@/components/reference/useReference'
 import { Thumbnail } from '@/components/Vector'
 import { emptyCharacter, parseCharacter } from '@/core/character'
 import { irisColors, rollCharacter } from '@/core/gacha'
@@ -30,6 +33,7 @@ export function MobileCreatorPage() {
   const [active, setActive] = useState<Slot>(slots.includes('eye') ? 'eye' : slots[0])
   const [locks, setLocks] = useState(loadLocks)
   const s = useCreator()
+  const reference = useReference()
   const svg = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, [number, number]>())
@@ -112,8 +116,11 @@ export function MobileCreatorPage() {
       </header>
       <div className="relative min-h-0 flex-1 bg-muted/30">
         <FaceView ref={svg} character={s.character} scope="m-edit" viewBox={faceArea} aria-label="顔" className="size-full touch-none"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()} />
-        {layer && <p className="pointer-events-none absolute bottom-1 left-0 w-full text-center text-[10px] text-muted-foreground">指1本で{slotSpec(active).label}を動かす・2本で大きさと傾き</p>}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={e => e.preventDefault()}>
+          <ReferenceLayer reference={reference} />
+        </FaceView>
+        <ReferenceBar reference={reference} className="absolute top-2 left-2" />
+        {(layer || reference.moving) && <p className="pointer-events-none absolute bottom-1 left-0 w-full text-center text-[10px] text-muted-foreground">指1本で{reference.moving ? '写真' : slotSpec(active).label}を動かす・2本で大きさと傾き</p>}
       </div>
       <div className="shrink-0 border-t">
         <div className="flex items-center gap-2 px-3 pt-3">

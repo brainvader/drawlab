@@ -5,13 +5,14 @@ import init from '../../src-tauri/src/migrations/0001_init.sql?raw'
 import partSvg from '../../src-tauri/src/migrations/0002_part_svg.sql?raw'
 import sachi from '../../src-tauri/src/migrations/0003_sachi.sql?raw'
 import syncTables from '../../src-tauri/src/migrations/0004_sync.sql?raw'
+import referencePhotos from '../../src-tauri/src/migrations/0005_reference_photos.sql?raw'
 import type { Sql } from './db'
 
 /**
  * The app database in a browser: SQLite compiled to WebAssembly, running the same migrations as the desktop app. The
  * whole file is kept in IndexedDB and written back shortly after each change.
  */
-const migrations = [init, partSvg, sachi, syncTables]
+const migrations = [init, partSvg, sachi, syncTables, referencePhotos]
 const store = { db: 'drawlab', table: 'files', key: 'drawlab.db' }
 
 function idb(): Promise<IDBDatabase> {

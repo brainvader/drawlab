@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Grid2x2, Hand, LayoutTemplate, Maximize, Minus, MousePointer2, Plus, Redo2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ReferenceBar } from '@/components/reference/ReferenceBar'
+import { ReferenceLayer } from '@/components/reference/ReferenceLayer'
+import { useReference } from '@/components/reference/useReference'
 import { Part } from '@/components/Vector'
 import { useCreator, lookupFor } from '@/store/creator'
 import { faceTemplate, slotSpec } from '@/core/template'
@@ -24,6 +27,7 @@ const center = (a: Absolute, p: Placed) => ({ x: a.x + p.part.viewBox[2] * a.sca
 export function CharaPreview() {
   const { character, selected, select, transform, breakMerge, undo, redo, past, future, shaping } = useCreator()
   const editingShape = useLayerShape()
+  const reference = useReference()
   const placed = useMemo(() => place(character, lookupFor(character)), [character])
   const svg = useRef<SVGSVGElement>(null), world = useRef<SVGGElement>(null), host = useRef<HTMLDivElement>(null), op = useRef<Operation | null>(null)
   const [size, setSize] = useState({ w: 800, h: 700 }), [zoom, setZoom] = useState(.9), [pan, setPan] = useState({ x: 0, y: 0 })
@@ -166,6 +170,7 @@ export function CharaPreview() {
               <Part part={p.part} scope={p.key} /><rect width={p.part.viewBox[2]} height={p.part.viewBox[3]} fill="transparent" />
             </g>
           ))}
+          {!reference.moving && <ReferenceLayer reference={reference} />}
           {/* Canvas center lines, above the parts so a filled outline does not hide them. */}
           {(guide || snapped) && <g pointerEvents="none" stroke="#8b5cf6" strokeDasharray="6 4" opacity={.6}>
             <line x1={W / 2} x2={W / 2} y1={0} y2={H} vectorEffect="non-scaling-stroke" {...snapped && { stroke: '#6d28d9', strokeWidth: 2, strokeDasharray: 'none', opacity: 1 / .6 }} />
@@ -183,8 +188,11 @@ export function CharaPreview() {
               </>}
             </g>
           })}
+          {/* Above the handles while it is moved, so a drag never catches a part. */}
+          {reference.moving && <ReferenceLayer reference={reference} held={hand || space} />}
         </g>
       </svg>
+      <ReferenceBar reference={reference} sliders className="absolute top-3 left-3" />
       <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-0.5 border bg-background px-1.5 py-1 shadow-sm">
         <Button variant="ghost" size="icon-sm" title="元に戻す（Ctrl+Z）" aria-label="元に戻す" disabled={!past.length} onClick={undo}><Undo2 /></Button>
         <Button variant="ghost" size="icon-sm" title="やり直す（Ctrl+Shift+Z）" aria-label="やり直す" disabled={!future.length} onClick={redo}><Redo2 /></Button>

@@ -31,6 +31,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("migrations/0004_sync.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "keep reference photos",
+            sql: include_str!("migrations/0005_reference_photos.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
