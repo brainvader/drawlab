@@ -11,7 +11,7 @@ describe('パーツを検索する', () => {
   it('ラベル・説明・印象・タグ・部位名のどれかに含まれる語で探せ、#はあってもなくてもよい', () => {
     expect(searchParts(parts, '猫目').map(p => p.id)).toEqual(['eye-0004'])
     expect(searchParts(parts, '#たれ目').map(p => p.id)).toEqual(['eye-0002'])
-    expect(searchParts(parts, 'やさしい').map(p => p.id)).toEqual(['eye-0001', 'eye-0002', 'eyebrow-0001', 'outline-0001'])
+    expect(searchParts(parts, 'やさしい').map(p => p.id)).toEqual(['eye-0001', 'eye-0002', 'eyebrow-0001', 'outline-0001', 'hair-back-0002', 'mouth-0002'])
     expect(searchParts(parts, '輪郭').map(p => p.id)).toEqual(['outline-0001'])
   })
   it('空白で区切った語はすべて含むものだけが残り、空なら全件', () => {

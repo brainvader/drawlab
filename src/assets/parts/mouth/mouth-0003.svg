@@ -1,0 +1,5 @@
+<svg viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="mouth">
+    <path data-role="mouth-inside" d="M15 11Q40 17 65 11C64 28 54 38 40 38S16 28 15 11Z" fill="#a8575c" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

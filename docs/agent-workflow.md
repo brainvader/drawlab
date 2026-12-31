@@ -34,7 +34,9 @@ src/
 | eyebrow | 眉 |
 | nose | 鼻 |
 | mouth | 口 |
-| hair | 髪 |
+| hair-front | 前髪 |
+| hair-back | 後ろ髪 |
+| hair | 髪（前後どちらにも使える） |
 | outline | 輪郭 |
 
 左目のみを保存する。右目は実行時にミラーリングされる(`docs/ContextMap.html` の shape-canvas 説明を参照)。

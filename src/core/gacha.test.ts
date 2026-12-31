@@ -4,6 +4,7 @@ import { bundledParts } from './part'
 import type { CatalogEntry } from './part'
 import { emptyCharacter, setSlotPart } from './character'
 import { gachaRanges, irisColors, rollCharacter } from './gacha'
+import { resize } from './render'
 import { validShape } from './shape'
 import { faceTemplate } from './template'
 
@@ -30,7 +31,8 @@ describe('ガチャで顔を作る', () => {
       const c = rollCharacter(emptyCharacter(), parts, new Set(), seeded(seed))
       for (const l of c.layers) {
         const r = gachaRanges[l.slot as keyof typeof gachaRanges]!
-        expect(l.transform.y).toBeGreaterThanOrEqual(r.y[0]); expect(l.transform.y).toBeLessThanOrEqual(r.y[1])
+        const at = resize(l, parts.find(p => p.id === l.partId)!, l.transform, 1, 1)
+        expect(at.x).toBeCloseTo(0); expect(at.y).toBeGreaterThanOrEqual(r.y[0] - 1e-9); expect(at.y).toBeLessThanOrEqual(r.y[1] + 1e-9)
         expect(l.transform.scaleX).toBeGreaterThanOrEqual(r.scale[0]); expect(l.transform.scaleX).toBeLessThanOrEqual(r.scale[1])
         if (r.spacing) { expect(l.spacing!).toBeGreaterThanOrEqual(r.spacing[0]); expect(l.spacing!).toBeLessThanOrEqual(r.spacing[1]) }
         if (l.shape) expect(validShape(l.shape)).toBe(true)
@@ -38,11 +40,17 @@ describe('ガチャで顔を作る', () => {
       }
     }
   })
+  it('前髪と後ろ髪は同じ色になり、片方に鍵をかけるともう片方がその色に合う', () => {
+    const fill = (c: ReturnType<typeof emptyCharacter>, slot: string) => c.layers.find(l => l.slot === slot)!.color?.fill
+    const first = rollCharacter(emptyCharacter(), parts, new Set(), seeded(5)), again = rollCharacter(first, parts, new Set(['hair_front']), seeded(6))
+    expect(fill(first, 'hair_back')).toBe(fill(first, 'hair_front'))
+    expect(fill(again, 'hair_back')).toBe(fill(first, 'hair_front'))
+  })
   it('同じ乱数なら同じ顔になる', () => {
     expect(rollCharacter(emptyCharacter(), parts, new Set(), seeded(7))).toMatchObject({ layers: rollCharacter(emptyCharacter(), parts, new Set(), seeded(7)).layers.map(l => ({ ...l, id: expect.any(String) })) })
   })
   it('合うパーツが図鑑にない部位は手を付けない', () => {
     const withHair = setSlotPart(emptyCharacter(), 'hair_front', 'my-hair')
-    expect(rollCharacter(withHair, parts, new Set(), seeded(4)).layers.find(l => l.slot === 'hair_front')?.partId).toBe('my-hair')
+    expect(rollCharacter(withHair, parts.filter(p => !p.partType.startsWith('hair')), new Set(), seeded(4)).layers.find(l => l.slot === 'hair_front')?.partId).toBe('my-hair')
   })
 })

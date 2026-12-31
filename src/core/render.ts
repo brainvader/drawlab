@@ -26,6 +26,12 @@ export function fromAbsolute(l: Layer, part: PartShape, a: Omit<Absolute, 'flipX
   return { x: a.x - b.x + half, y: a.y - b.y, scaleX: a.scaleX / b.scale, scaleY: a.scaleY / b.scale, rotation: a.rotation }
 }
 
+/** The transform with another size, keeping the part's center where it is (a transform's x and y place the top left corner). */
+export function resize(l: Layer, part: PartShape, t: Transform, scaleX: number, scaleY: number): Transform {
+  const { scale } = base(l, part), [, , w, h] = part.viewBox
+  return { ...t, scaleX, scaleY, x: t.x - w * scale * (scaleX - t.scaleX) / 2, y: t.y - h * scale * (scaleY - t.scaleY) / 2 }
+}
+
 /** Mirror image about the canvas's vertical center line. Applying it twice is the identity. */
 export function mirrorAbsolute(a: Absolute, part: PartShape): Absolute {
   return { ...a, x: faceTemplate.width - a.x - part.viewBox[2] * a.scaleX, rotation: 0 - a.rotation, flipX: !a.flipX }

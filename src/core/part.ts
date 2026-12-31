@@ -23,9 +23,9 @@ export interface PartDefinition extends Omit<CatalogEntry, 'svgPath' | 'normaliz
   geometry: VectorNode[]
 }
 
-/** Part types and their catalog category names (docs/agent-workflow.md §2), in the order they are listed. */
+/** 'hair' fits both the front and the back slot. Part types and their catalog category names (docs/agent-workflow.md §2), in the order they are listed. */
 export const partTypes = [
-  { partType: 'outline', category: '輪郭' }, { partType: 'hair', category: '髪' }, { partType: 'eyebrow', category: '眉' },
+  { partType: 'outline', category: '輪郭' }, { partType: 'hair-front', category: '前髪' }, { partType: 'hair-back', category: '後ろ髪' }, { partType: 'hair', category: '髪' }, { partType: 'eyebrow', category: '眉' },
   { partType: 'eye', category: '目' }, { partType: 'nose', category: '鼻' }, { partType: 'mouth', category: '口' },
 ] as const
 export const categoryOf = (partType: string) => partTypes.find(t => t.partType === partType)?.category ?? partType

@@ -1,0 +1,7 @@
+<svg viewBox="0 0 400 420" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="hair-back">
+    <path data-role="hair" d="M54 180C52 90 120 44 200 44S348 90 346 180C356 230 366 280 352 318C340 340 310 346 284 336C230 350 170 350 116 336C90 346 60 340 48 318C34 280 44 230 54 180Z" fill="#9c8f8a" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <path data-role="strand" d="M66 250C60 280 64 304 76 318" fill="none" stroke="#4b4651" stroke-width="2" stroke-linecap="round" />
+    <path data-role="strand" d="M334 250C340 280 336 304 324 318" fill="none" stroke="#4b4651" stroke-width="2" stroke-linecap="round" />
+  </g>
+</svg>

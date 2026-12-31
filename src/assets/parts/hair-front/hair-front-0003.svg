@@ -1,0 +1,5 @@
+<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg">
+  <g data-part="hair-front">
+    <path data-role="hair" d="M18 148C4 62 66 8 160 8S316 62 302 148C298 126 290 108 278 92C276 106 270 118 260 128C254 108 246 94 234 82C230 100 220 116 206 128C200 106 190 90 176 78C172 98 162 116 146 130C142 108 134 92 120 80C114 100 104 114 90 126C88 108 84 96 76 86C66 98 60 110 56 124C50 114 46 106 44 94C32 108 24 126 18 148Z" fill="#9c8f8a" stroke="#4b4651" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

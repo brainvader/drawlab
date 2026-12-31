@@ -5,8 +5,8 @@ import { place, transformAttr } from '@/core/render'
 import { faceTemplate } from '@/core/template'
 import { lookupFor } from '@/store/creator'
 
-/** The area of the canvas a face occupies, for views that show only the face. */
-export const faceArea = [110, 95, 380, 400] as const
+/** The area of the canvas a face with its hair occupies, for views that show only the face. */
+export const faceArea = [90, 95, 420, 440] as const
 
 /** A character drawn as it is, with no editing handles. */
 export function FaceView({ character, scope, viewBox, children, ...rest }: { character: Character; scope: string; viewBox?: readonly number[]; children?: ReactNode } & Omit<SVGProps<SVGSVGElement>, 'viewBox'>) {

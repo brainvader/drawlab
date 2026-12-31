@@ -8,7 +8,8 @@ import { ReferenceLayer } from '@/components/reference/ReferenceLayer'
 import { useReference } from '@/components/reference/useReference'
 import { Thumbnail } from '@/components/Vector'
 import { emptyCharacter, parseCharacter } from '@/core/character'
-import { irisColors, rollCharacter } from '@/core/gacha'
+import { hairColors, hairSlots, irisColors, rollCharacter } from '@/core/gacha'
+import { resize } from '@/core/render'
 import { kindFor, readPoints } from '@/core/shape'
 import { faceTemplate, slotSpec } from '@/core/template'
 import type { Slot } from '@/core/template'
@@ -19,7 +20,7 @@ import { persistCreator } from '@/storage/persist'
 
 const locksKey = 'drawlab.m.locks'
 const loadLocks = () => { try { return new Set<Slot>(JSON.parse(localStorage.getItem(locksKey) ?? '[]')) } catch { return new Set<Slot>() } }
-// Slots a catalog part fits; the others (hair, for now) have nothing to choose from.
+// Slots a catalog part fits.
 const slots = faceTemplate.slots.filter(s => catalogParts.some(p => s.accepts.includes(p.partType))).map(s => s.slot)
 const centerX = faceTemplate.width / 2
 
@@ -70,6 +71,8 @@ export function MobileCreatorPage() {
   const read = part && readPoints(part.geometry)
   const kind = layer && read && kindFor(catalogParts.find(p => p.id === layer.partId)?.partType)
   const gacha = () => useCreator.setState(st => ({ character: rollCharacter(st.character, catalogParts, locks), past: [...st.past.slice(-99), st.character], future: [], mergeKey: null }))
+  // Front and back hair change color together.
+  const hairColor = (fill: string) => { s.breakMerge(); for (const l of s.character.layers) if (hairSlots.includes(l.slot as Slot)) s.update(l.id, { color: { ...l.color, fill } }, 'hair-color'); s.breakMerge() }
   const toggleLock = (slot: Slot) => setLocks(l => { const n = new Set(l); if (n.has(slot)) n.delete(slot); else n.add(slot); return n })
 
   // Fingers on the face move the part of the chosen slot: one drags it, two pinch to resize and twist to turn. For a
@@ -90,14 +93,14 @@ export function MobileCreatorPage() {
     if (!pointers.current.has(e.pointerId)) return
     pointers.current.set(e.pointerId, toCanvas(e.clientX, e.clientY))
     const g = gesture.current
-    if (!g || !layer) return
+    if (!g || !layer || !part) return
     const sign = g.mirrored ? -1 : 1, [a, b] = g.ids.map(id => pointers.current.get(id)), [a0, b0] = g.ids.map(id => g.start.get(id))
     if (!a || !a0) return
     if (!b || !b0) { s.transform(layer.id, { x: g.transform.x + (a[0] - a0[0]) * sign, y: g.transform.y + a[1] - a0[1] }, 'drag'); return }
     const d0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), d = Math.hypot(b[0] - a[0], b[1] - a[1])
     const turn = (Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(b0[1] - a0[1], b0[0] - a0[0])) * 180 / Math.PI
     const k = Math.max(.3 / g.transform.scaleX, Math.min(3 / g.transform.scaleX, d / Math.max(1, d0)))
-    s.transform(layer.id, { scaleX: g.transform.scaleX * k, scaleY: g.transform.scaleY * k, rotation: g.transform.rotation + turn * sign }, 'drag')
+    s.transform(layer.id, { ...resize(layer, part, g.transform, g.transform.scaleX * k, g.transform.scaleY * k), rotation: g.transform.rotation + turn * sign }, 'drag')
   }
   const up = (e: ReactPointerEvent<SVGSVGElement>) => {
     pointers.current.delete(e.pointerId)
@@ -143,13 +146,17 @@ export function MobileCreatorPage() {
               className={`size-14 shrink-0 border p-1 ${layer?.partId === p.id ? 'border-foreground' : ''}`}><Thumbnail part={p} scope={`m-thumb-${p.id}`} className="size-full" /></button>
           ))}
         </div>
-        {(kind || active === 'eye') && <div className="flex gap-1.5 overflow-x-auto px-3 pb-3">
+        {(kind || active === 'eye' || hairSlots.includes(active)) && <div className="flex gap-1.5 overflow-x-auto px-3 pb-3">
           {layer && read && part && kind && kind.presets.map(pr => (
             <button key={pr.id} onClick={() => s.update(layer.id, { shape: pr.shape(read.points, part.viewBox) })} className="shrink-0 border px-2.5 py-1 text-xs active:bg-muted">{pr.label}</button>
           ))}
           {layer && active === 'eye' && irisColors.map(c => (
             <button key={c} aria-label={`瞳の色 ${c}`} onClick={() => s.update(layer.id, { color: { ...layer.color, iris: c } })}
               className={`size-7 shrink-0 rounded-full border-2 ${layer.color?.iris === c ? 'border-foreground' : 'border-transparent'}`} style={{ background: c }} />
+          ))}
+          {layer && hairSlots.includes(active) && hairColors.map(c => (
+            <button key={c} aria-label={`髪の色 ${c}`} onClick={() => hairColor(c)}
+              className={`size-7 shrink-0 rounded-full border-2 ${layer.color?.fill === c ? 'border-foreground' : 'border-transparent'}`} style={{ background: c }} />
           ))}
         </div>}
       </div>
