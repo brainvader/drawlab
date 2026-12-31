@@ -94,6 +94,44 @@ export function mapPath(d: string, f: PointMap): string {
   return parsePath(d).map(s => s.cmd + s.points.map(p => formatPoint(f(p))).join(' ')).join(' ')
 }
 
+const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+
+/** How f moves a small step v taken from p. */
+function mapStep(f: PointMap, p: Point, v: Point): Point {
+  const length = Math.hypot(...v)
+  if (!length) return [0, 0]
+  const e = .01 / length, a = f([p[0] - v[0] * e, p[1] - v[1] * e]), b = f([p[0] + v[0] * e, p[1] + v[1] * e])
+  return [(b[0] - a[0]) / (2 * e), (b[1] - a[1]) / (2 * e)]
+}
+
+/**
+ * Moves a path through a map that bends. Moving a curve's handles as if they were points on it would turn them by
+ * different amounts and leave a corner where two curves met smoothly, so curves are cut short and each handle follows
+ * the bend at its own end.
+ */
+export function bendPath(d: string, f: PointMap, pieces = 4): string {
+  let cur: Point = [0, 0], start = cur
+  const out: string[] = []
+  for (const { cmd, points } of parsePath(d)) {
+    if (cmd !== 'C' && cmd !== 'Q') {
+      out.push(cmd + points.map(p => formatPoint(f(p))).join(' '))
+      cur = points[0] ?? start
+      if (cmd === 'M') start = cur
+      continue
+    }
+    const end = points[points.length - 1]
+    let rest: Point[] = cmd === 'C' ? [cur, ...points] : [cur, mix(cur, points[0], 2 / 3), mix(end, points[0], 2 / 3), end]
+    for (let left = pieces; left > 0; left--) {
+      const t = 1 / left, [a, b, c, e] = rest, ab = mix(a, b, t), bc = mix(b, c, t), ce = mix(c, e, t), abc = mix(ab, bc, t), bce = mix(bc, ce, t), cut = mix(abc, bce, t)
+      const A = f(a), B = f(cut), u = mapStep(f, a, [ab[0] - a[0], ab[1] - a[1]]), v = mapStep(f, cut, [abc[0] - cut[0], abc[1] - cut[1]])
+      out.push(`C${formatPoint([A[0] + u[0], A[1] + u[1]])} ${formatPoint([B[0] + v[0], B[1] + v[1]])} ${formatPoint(B)}`)
+      rest = [cut, bce, ce, e]
+    }
+    cur = end
+  }
+  return out.join(' ')
+}
+
 export function ellipsePath(cx: number, cy: number, rx: number, ry: number): string {
   return `M${cx - rx},${cy} A${rx},${ry} 0 0 1 ${cx},${cy - ry} A${rx},${ry} 0 0 1 ${cx + rx},${cy} A${rx},${ry} 0 0 1 ${cx},${cy + ry} A${rx},${ry} 0 0 1 ${cx - rx},${cy} Z`
 }

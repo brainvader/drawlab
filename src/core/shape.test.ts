@@ -83,6 +83,19 @@ describe('眉と輪郭の制御点を動かして形を変える', () => {
     expect(d).toContain('282,150'); expect(d).toContain('150,16'); expect(d).toContain('150,286')
   })
 
+  it('輪郭をどの形に変えても、曲線のつなぎ目に角ができない', () => {
+    const { geometry, viewBox } = importSvg(outline0001), { kind, points } = readPoints(geometry)!
+    for (const preset of kind.presets) {
+      const d = role(applyShape(geometry, preset.shape(points, viewBox)), 'face').d
+      const curves = [...mapPath(d, p => p).matchAll(/C([^C Z]+) ([^C Z]+) ([^C Z]+)/g)].map(m => m.slice(1).map(p => p.split(',').map(Number)))
+      curves.forEach(([, h, p], i) => {
+        const n = curves[(i + 1) % curves.length][0], a = [p[0] - h[0], p[1] - h[1]], b = [n[0] - p[0], n[1] - p[1]]
+        const degrees = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) * 180 / Math.PI
+        expect(degrees, `${preset.label} ${i}`).toBeLessThan(3) // The drawing itself turns 1.7 degrees at the cheek.
+      })
+    }
+  })
+
   it('眉頭が左にある眉は、目と同じく画面左では反転して眉頭が鼻側に来る', () => {
     const [left, right] = place(setSlotPart(emptyCharacter(), 'eyebrow', 'b'), () => importSvg(brow0001))
     expect([left.abs.flipX, right.abs.flipX]).toEqual([true, false])

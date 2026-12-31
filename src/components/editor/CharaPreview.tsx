@@ -159,7 +159,7 @@ export function CharaPreview() {
         <g ref={world} transform={`translate(${size.w / 2 + pan.x} ${size.h / 2 + pan.y}) scale(${zoom}) translate(${-W / 2} ${-H / 2})`}>
           <rect width={W} height={H} fill="white" stroke="var(--border)" vectorEffect="non-scaling-stroke" />
           {grid && <rect width={W} height={H} fill="url(#editor-grid)" pointerEvents="none" />}
-          {guide && <g pointerEvents="none" opacity={.5}>
+          {guide && !editingShape && <g pointerEvents="none" opacity={.5}>
             {faceTemplate.slots.flatMap(s => {
               const [x, y, w, h] = s.box, boxes = s.pair ? [x, W - x - w] : [x]
               return boxes.map((bx, i) => <g key={`${s.slot}-${i}`}><rect x={bx} y={y} width={w} height={h} fill="none" stroke="#a78bfa" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />{i === 0 && <text x={bx + 3} y={y + 12} fontSize={10} fill="#8b5cf6">{s.label}</text>}</g>)

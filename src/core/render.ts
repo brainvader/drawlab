@@ -39,14 +39,16 @@ export function transformAttr(a: Absolute, part: PartShape) {
 const white = /^(?:#fff|#ffffff|white)$/i
 // Eye whites, highlights, irises and pupils keep their own colors unless iris is overridden explicitly.
 const ownFill = new Set(['iris', 'pupil'])
-export function recolor(nodes: VectorNode[], color?: LayerColor): VectorNode[] {
+const hasIris = (nodes: VectorNode[]): boolean => nodes.some(n => n.attributes['data-role'] === 'iris' || hasIris(n.children))
+/** An eye drawn without an iris shows the iris color in its pupil. */
+export function recolor(nodes: VectorNode[], color?: LayerColor, irisRole = hasIris(nodes) ? 'iris' : 'pupil'): VectorNode[] {
   if (!color) return nodes
   return nodes.map(n => {
     const a = { ...n.attributes }, role = a['data-role']
     if (color.line && a.stroke && a.stroke !== 'none') a.stroke = color.line
     if (color.fill && a.fill && a.fill !== 'none' && !white.test(a.fill) && !ownFill.has(role)) a.fill = color.fill
-    if (color.iris && role === 'iris') a.fill = color.iris
-    return { ...n, attributes: a, children: recolor(n.children, color) }
+    if (color.iris && role === irisRole) a.fill = color.iris
+    return { ...n, attributes: a, children: recolor(n.children, color, irisRole) }
   })
 }
 

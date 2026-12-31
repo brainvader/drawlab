@@ -1,5 +1,5 @@
 import type { VectorNode, ViewBox } from './import'
-import { ellipsePath, formatPoint, mapPath } from './path'
+import { bendPath, ellipsePath, formatPoint, mapPath } from './path'
 import type { Point, PointMap } from './path'
 import { thinPlate } from './warp'
 
@@ -211,10 +211,10 @@ const outline: ShapeKind = {
   ],
   presets: [
     { id: 'base', label: '元の形', shape: emptyShape },
-    { id: 'round', label: '丸顔', shape: (_, b) => ({ points: { chin: [0, -b[3] * .07], jaw: [-b[2] * .06, 0], cheek: [-b[2] * .03, 0] } }) },
+    { id: 'round', label: '丸顔', shape: (_, b) => ({ points: { chin: [0, -b[3] * .05], jaw: [-b[2] * .015, -b[3] * .025], cheek: [-b[2] * .04, 0] } }) },
     { id: 'long', label: '面長', shape: (_, b) => ({ points: { chin: [0, b[3] * .08], cheek: [b[2] * .03, 0], jaw: [b[2] * .02, 0] } }) },
     { id: 'heart', label: '逆三角', shape: (_, b) => ({ points: { jaw: [b[2] * .07, 0], chin: [0, b[3] * .03], temple: [-b[2] * .03, 0] } }) },
-    { id: 'square', label: 'ベース型', shape: (_, b) => ({ points: { jaw: [-b[2] * .08, b[3] * .02], chin: [0, -b[3] * .03] } }) },
+    { id: 'square', label: 'ベース型', shape: (_, b) => ({ points: { jaw: [-b[2] * .05, b[3] * .01], chin: [0, b[3] * .015] } }) },
   ],
 }
 
@@ -250,11 +250,11 @@ function writePoints(n: VectorNode, to: Points) {
   for (const k of Object.keys(to)) if (`data-point-${k}` in n.attributes) n.attributes[`data-point-${k}`] = formatPoint(to[k])
 }
 
-/** Moves one element's coordinates. `scale` is set when f is a uniform scaling, so circles can stay circles. */
-function moveElement(n: VectorNode, f: PointMap, scale: number | null): VectorNode {
-  const a = { ...n.attributes }
+/** Moves one element's coordinates. `scale` is set when f is a uniform scaling, so circles can stay circles; `bends` when f is not affine. */
+function moveElement(n: VectorNode, f: PointMap, scale: number | null, bends = false): VectorNode {
+  const a = { ...n.attributes }, movePath = bends ? bendPath : mapPath
   const at = (x: string, y: string) => { const p = f([num(a[x]), num(a[y])]); a[x] = str(p[0]); a[y] = str(p[1]) }
-  if (n.type === 'path' && a.d) a.d = mapPath(a.d, f)
+  if (n.type === 'path' && a.d) a.d = movePath(a.d, f)
   else if (n.type === 'line') { at('x1', 'y1'); at('x2', 'y2') }
   else if ((n.type === 'polyline' || n.type === 'polygon') && a.points) a.points = mapPath(`M${a.points}`, f).replace(/[ML]/g, '')
   else if (n.type === 'circle' || n.type === 'ellipse') {
@@ -262,7 +262,7 @@ function moveElement(n: VectorNode, f: PointMap, scale: number | null): VectorNo
     else {
       const rx = num(a.rx ?? a.r ?? a.ry), ry = num(a.ry ?? a.r ?? a.rx)
       const { cx, cy, r: _r, rx: _rx, ry: _ry, ...rest } = a
-      return { ...n, type: 'path', attributes: { ...rest, d: mapPath(ellipsePath(num(cx), num(cy), rx, ry), f) } }
+      return { ...n, type: 'path', attributes: { ...rest, d: movePath(ellipsePath(num(cx), num(cy), rx, ry), f) } }
     }
   }
   else if (n.type === 'rect') {
@@ -281,7 +281,7 @@ function applyWarp(kind: ShapeKind, geometry: VectorNode[], from: Points, shape:
   const f = thinPlate(src, dst), weight = shape.weight ?? 1
   const visit = (n: VectorNode): VectorNode => {
     if (n.type === 'defs') return n
-    const moved = moveElement(n, f, null)
+    const moved = moveElement(n, f, null, true)
     writePoints(moved, to)
     if (weight !== 1 && moved.attributes['stroke-width']) moved.attributes['stroke-width'] = str(num(moved.attributes['stroke-width']) * weight)
     return { ...moved, children: n.children.map(visit) }
