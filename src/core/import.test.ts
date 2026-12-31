@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import eye0001 from '../assets/parts/eye/eye-0001.svg?raw'
+import eye0001 from './fixtures/eye-0001.svg?raw'
 import { importSvg, safeAttribute } from './import'
 import type { VectorNode } from './import'
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import eye0001 from '../assets/parts/eye/eye-0001.svg?raw'
-import eye0003 from '../assets/parts/eye/eye-0003.svg?raw'
+import eye0001 from './fixtures/eye-0001.svg?raw'
+import eye0003 from './fixtures/eye-0003.svg?raw'
 import { emptyCharacter, setSlotPart } from './character'
 import { partSvg } from './export'
 import { importSvg } from './import'

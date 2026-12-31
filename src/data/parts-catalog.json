@@ -10,7 +10,7 @@
     "impressions": ["やさしい"],
     "tags": ["#基本", "#標準"],
     "svgPath": "src/assets/parts/eye/eye-0001.svg",
-    "normalizedViewBox": "0 0 100 100",
+    "normalizedViewBox": "16 26 68 47",
     "anchorPoints": { "primary": null, "secondary": null }
   },
   {
@@ -24,7 +24,7 @@
     "impressions": ["やさしい", "かわいい", "おっとり"],
     "tags": ["#たれ目"],
     "svgPath": "src/assets/parts/eye/eye-0002.svg",
-    "normalizedViewBox": "0 0 100 100",
+    "normalizedViewBox": "16 26 68 47",
     "anchorPoints": { "primary": null, "secondary": null }
   },
   {
@@ -38,7 +38,7 @@
     "impressions": ["クール", "シャープ", "きつめ"],
     "tags": ["#つり目"],
     "svgPath": "src/assets/parts/eye/eye-0003.svg",
-    "normalizedViewBox": "0 0 100 100",
+    "normalizedViewBox": "16 26 68 47",
     "anchorPoints": { "primary": null, "secondary": null }
   },
   {
